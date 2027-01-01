@@ -80,6 +80,32 @@ class TestTaskbarWidget(unittest.TestCase):
         self.assertTrue(is_rect_fullscreen((0, 0, 1920, 1080), (0, 0, 1920, 1080)))
         self.assertFalse(is_rect_fullscreen((100, 100, 1600, 900), (0, 0, 1920, 1080)))
 
+    def test_auto_hide_taskbar_detection(self) -> None:
+        from battery_monitor.taskbar_widget import is_taskbar_hidden
+
+        # Visible 48px taskbar at bottom of 1920x1080 monitor
+        self.assertFalse(is_taskbar_hidden((0, 1032, 1920, 1080), (0, 0, 1920, 1080)))
+        # Auto-hidden taskbar collapsed to 2px sliver at bottom edge
+        self.assertTrue(is_taskbar_hidden((0, 1078, 1920, 1126), (0, 0, 1920, 1080)))
+
+    def test_colorref_luminance_and_hover_shading(self) -> None:
+        from battery_monitor.taskbar_widget import (
+            adjust_hover_color,
+            colorref_to_hex,
+            is_light_hex_color,
+        )
+
+        # Win32 COLORREF is 0x00BBGGRR: R=0x1F, G=0x20, B=0x22 -> #1F2022
+        self.assertEqual(colorref_to_hex(0x0022201F), "#1F2022")
+        self.assertIsNone(colorref_to_hex(0xFFFFFFFF))
+
+        self.assertFalse(is_light_hex_color("#1F1F1F"))
+        self.assertTrue(is_light_hex_color("#F3F3F3"))
+
+        # Dark taskbar hovers slightly lighter; light taskbar hovers slightly darker
+        self.assertEqual(adjust_hover_color("#1F1F1F", light_bg=False), "#313131")
+        self.assertEqual(adjust_hover_color("#F3F3F3", light_bg=True), "#E5E5E5")
+
 
 if __name__ == "__main__":
     unittest.main()

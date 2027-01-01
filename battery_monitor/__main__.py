@@ -206,13 +206,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"System tray unavailable ({exc}); continuing with taskbar overlay")
 
         try:
-            from .taskbar_widget import TaskbarOverlay
+            from .taskbar_widget import TaskbarOverlay, _log_taskbar_error
 
             overlay = TaskbarOverlay(service, url, on_quit=_shutdown)
             taskbar_ref.append(overlay)
             overlay.run_blocking()
             return 0
         except Exception as exc:
+            try:
+                from .taskbar_widget import _log_taskbar_error
+
+                _log_taskbar_error(f"startup error: {exc!r}")
+            except Exception:
+                pass
             print(f"Taskbar overlay unavailable ({exc}); falling back to tray/dashboard")
 
     if not args.no_tray and not tray_ref:

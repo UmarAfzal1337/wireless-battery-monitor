@@ -10,16 +10,33 @@ Renders compact, crisp text directly beside the system tray / clock on the Windo
 
 from __future__ import annotations
 
+import os
 import platform
 import threading
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 
 from .app_window import open_app_window
 from .models import DeviceKind, DeviceReading, DeviceStatus
 from .monitor import BatteryMonitorService
 
-TRANSPARENT_KEY_COLOR = "#010203"
+DEFAULT_DARK_TASKBAR_BG = "#1F1F1F"
+DEFAULT_LIGHT_TASKBAR_BG = "#F3F3F3"
+
+
+def _log_taskbar_error(msg: str) -> None:
+    try:
+        if platform.system() == "Windows":
+            base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+            log_path = base / "WirelessBatteryMonitor" / "taskbar.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            ts = time.strftime("%Y-%m-%d %H:%M:%S")
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write(f"[{ts}] {msg}\n")
+    except Exception:
+        pass
 
 
 @dataclass(frozen=True)
@@ -173,6 +190,56 @@ def is_rect_fullscreen(
     )
 
 
+def is_taskbar_hidden(
+    taskbar_rect: tuple[int, int, int, int],
+    monitor_rect: tuple[int, int, int, int],
+    min_visible_px: int = 12,
+) -> bool:
+    """Return True when the Windows taskbar is auto-hidden off the monitor edge."""
+    tl, tt, tr, tb = taskbar_rect
+    ml, mt, mr, mb = monitor_rect
+    inter_w = min(tr, mr) - max(tl, ml)
+    inter_h = min(tb, mb) - max(tt, mt)
+    return inter_w < min_visible_px or inter_h < min_visible_px
+
+
+def colorref_to_hex(colorref: int) -> str | None:
+    """Convert a Win32 COLORREF (0x00BBGGRR) to '#RRGGBB', or None if CLR_INVALID."""
+    if colorref < 0 or colorref == 0xFFFFFFFF:
+        return None
+    r = colorref & 0xFF
+    g = (colorref >> 8) & 0xFF
+    b = (colorref >> 16) & 0xFF
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def is_light_hex_color(hex_color: str) -> bool:
+    """Return True if the given '#RRGGBB' surface color is visually light."""
+    clean = hex_color.lstrip("#")
+    if len(clean) != 6:
+        return False
+    r = int(clean[0:2], 16)
+    g = int(clean[2:4], 16)
+    b = int(clean[4:6], 16)
+    luminance = 0.299 * r + 0.587 * g + 0.114 * b
+    return luminance >= 145.0
+
+
+def adjust_hover_color(hex_color: str, light_bg: bool) -> str:
+    """Return a subtle native Windows-style hover surface shade for the taskbar widget."""
+    clean = hex_color.lstrip("#")
+    if len(clean) != 6:
+        return "#E2E8F0" if light_bg else "#2D2D2D"
+    r = int(clean[0:2], 16)
+    g = int(clean[2:4], 16)
+    b = int(clean[4:6], 16)
+    delta = -14 if light_bg else 18
+    r = max(0, min(255, r + delta))
+    g = max(0, min(255, g + delta))
+    b = max(0, min(255, b + delta))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
 def _is_windows_light_taskbar() -> bool:
     if platform.system() != "Windows":
         return False
@@ -190,17 +257,19 @@ def _is_windows_light_taskbar() -> bool:
 
 
 class _Win32TaskbarHelper:
-    """Minimal Win32 API wrapper via ctypes (Windows only)."""
+    """64-bit safe Win32 API wrapper via ctypes for Windows 10/11 taskbar integration."""
 
     GWL_EXSTYLE = -20
+    GA_ROOT = 2
+
     WS_EX_TOOLWINDOW = 0x00000080
     WS_EX_TOPMOST = 0x00000008
     WS_EX_NOACTIVATE = 0x08000000
 
-    HWND_TOPMOST = -1
     SWP_NOSIZE = 0x0001
     SWP_NOMOVE = 0x0002
     SWP_NOACTIVATE = 0x0010
+    SWP_FRAMECHANGED = 0x0020
     SWP_SHOWWINDOW = 0x0040
 
     MONITOR_DEFAULTTONEAREST = 2
@@ -210,7 +279,9 @@ class _Win32TaskbarHelper:
         from ctypes import wintypes
 
         self.ctypes = ctypes
-        self.user32 = ctypes.windll.user32
+        self.wintypes = wintypes
+        self.user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self.gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 
         class RECT(ctypes.Structure):
             _fields_ = [
@@ -230,25 +301,113 @@ class _Win32TaskbarHelper:
 
         self.RECT = RECT
         self.MONITORINFO = MONITORINFO
+        self.HWND_TOPMOST = wintypes.HWND(-1)
 
-        # Enable crisp Per-Monitor DPI awareness so taskbar text matches the native clock
+        # Declare explicit 64-bit safe signatures so HWND/HMONITOR pointers are never truncated to 32-bit int
+        self.user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        self.user32.GetAncestor.restype = wintypes.HWND
+
+        self._get_window_long = getattr(self.user32, "GetWindowLongPtrW", self.user32.GetWindowLongW)
+        self._get_window_long.argtypes = [wintypes.HWND, ctypes.c_int]
+        self._get_window_long.restype = ctypes.c_ssize_t
+
+        self._set_window_long = getattr(self.user32, "SetWindowLongPtrW", self.user32.SetWindowLongW)
+        self._set_window_long.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        self._set_window_long.restype = ctypes.c_ssize_t
+
+        self.user32.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        self.user32.SetWindowPos.restype = wintypes.BOOL
+
+        self.user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        self.user32.FindWindowW.restype = wintypes.HWND
+
+        self.user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+        self.user32.FindWindowExW.restype = wintypes.HWND
+
+        self.user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
+        self.user32.GetWindowRect.restype = wintypes.BOOL
+
+        self.user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        self.user32.IsWindowVisible.restype = wintypes.BOOL
+
+        self.user32.IsIconic.argtypes = [wintypes.HWND]
+        self.user32.IsIconic.restype = wintypes.BOOL
+
+        self.user32.GetForegroundWindow.argtypes = []
+        self.user32.GetForegroundWindow.restype = wintypes.HWND
+
+        self.user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        self.user32.GetClassNameW.restype = ctypes.c_int
+
+        self.user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        self.user32.MonitorFromWindow.restype = wintypes.HMONITOR
+
+        self.user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
+        self.user32.GetMonitorInfoW.restype = wintypes.BOOL
+
+        self.user32.GetDC.argtypes = [wintypes.HWND]
+        self.user32.GetDC.restype = wintypes.HDC
+
+        self.user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+        self.user32.ReleaseDC.restype = ctypes.c_int
+
+        self.gdi32.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+        self.gdi32.GetPixel.restype = wintypes.COLORREF
+
+        # Enable crisp Per-Monitor v2 DPI awareness (pass c_void_p(-4) for 64-bit HANDLE safety)
         try:
-            self.user32.SetProcessDpiAwarenessContext(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+            self.user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+            self.user32.SetProcessDpiAwarenessContext.restype = wintypes.BOOL
+            if not self.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+                self.user32.SetProcessDPIAware()
         except Exception:
             try:
                 self.user32.SetProcessDPIAware()
             except Exception:
                 pass
 
+    def get_root_hwnd(self, tk_winfo_id: int) -> int:
+        """Resolve a Tkinter widget's inner HWND to its true Win32 top-level window HWND."""
+        hwnd = self.user32.GetAncestor(self.wintypes.HWND(tk_winfo_id), self.GA_ROOT)
+        return int(hwnd) if hwnd else int(tk_winfo_id)
+
     def configure_overlay_window(self, hwnd: int) -> None:
-        style = self.user32.GetWindowLongW(hwnd, self.GWL_EXSTYLE)
+        h = self.wintypes.HWND(hwnd)
+        style = int(self._get_window_long(h, self.GWL_EXSTYLE))
         new_style = style | self.WS_EX_TOOLWINDOW | self.WS_EX_TOPMOST | self.WS_EX_NOACTIVATE
-        self.user32.SetWindowLongW(hwnd, self.GWL_EXSTYLE, new_style)
-        self.keep_above_taskbar(hwnd)
+        self._set_window_long(h, self.GWL_EXSTYLE, new_style)
+        self.user32.SetWindowPos(
+            h,
+            self.HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            self.SWP_NOMOVE | self.SWP_NOSIZE | self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED,
+        )
+
+    def place_above_taskbar(self, hwnd: int, x: int, y: int, width: int, height: int) -> None:
+        self.user32.SetWindowPos(
+            self.wintypes.HWND(hwnd),
+            self.HWND_TOPMOST,
+            int(x),
+            int(y),
+            max(1, int(width)),
+            max(1, int(height)),
+            self.SWP_NOACTIVATE | self.SWP_SHOWWINDOW,
+        )
 
     def keep_above_taskbar(self, hwnd: int) -> None:
         self.user32.SetWindowPos(
-            hwnd,
+            self.wintypes.HWND(hwnd),
             self.HWND_TOPMOST,
             0,
             0,
@@ -257,14 +416,34 @@ class _Win32TaskbarHelper:
             self.SWP_NOMOVE | self.SWP_NOSIZE | self.SWP_NOACTIVATE,
         )
 
-    def get_taskbar_rects(self) -> tuple[tuple[int, int, int, int] | None, tuple[int, int, int, int] | None]:
+    def _get_monitor_rect(self, hwnd: int) -> tuple[int, int, int, int] | None:
+        mon = self.user32.MonitorFromWindow(self.wintypes.HWND(hwnd), self.MONITOR_DEFAULTTONEAREST)
+        if not mon:
+            return None
+        mi = self.MONITORINFO()
+        mi.cbSize = self.ctypes.sizeof(self.MONITORINFO)
+        if not self.user32.GetMonitorInfoW(mon, self.ctypes.byref(mi)):
+            return None
+        return (mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom)
+
+    def get_taskbar_info(
+        self,
+    ) -> tuple[int | None, tuple[int, int, int, int] | None, tuple[int, int, int, int] | None, bool]:
+        """Return (tb_hwnd, taskbar_rect, tray_rect, is_visible)."""
         tb = self.user32.FindWindowW("Shell_TrayWnd", None)
         if not tb:
-            return None, None
+            return None, None, None, False
+        tb_hwnd = int(tb)
         tb_rect = self.RECT()
         if not self.user32.GetWindowRect(tb, self.ctypes.byref(tb_rect)):
-            return None, None
+            return tb_hwnd, None, None, False
         tb_tuple = (tb_rect.left, tb_rect.top, tb_rect.right, tb_rect.bottom)
+
+        visible = bool(self.user32.IsWindowVisible(tb))
+        if visible:
+            mon_rect = self._get_monitor_rect(tb_hwnd)
+            if mon_rect and is_taskbar_hidden(tb_tuple, mon_rect):
+                visible = False
 
         tray = self.user32.FindWindowExW(tb, None, "TrayNotifyWnd", None)
         tray_tuple = None
@@ -272,29 +451,74 @@ class _Win32TaskbarHelper:
             tr = self.RECT()
             if self.user32.GetWindowRect(tray, self.ctypes.byref(tr)):
                 tray_tuple = (tr.left, tr.top, tr.right, tr.bottom)
-        return tb_tuple, tray_tuple
+        return tb_hwnd, tb_tuple, tray_tuple, visible
 
-    def is_foreground_fullscreen(self, self_hwnd: int) -> bool:
+    def sample_taskbar_bg_hex(
+        self,
+        tb_rect: tuple[int, int, int, int],
+        avoid_rect: tuple[int, int, int, int] | None = None,
+    ) -> str | None:
+        """Sample the live taskbar surface pixel so the overlay blends seamlessly without color-key halos."""
+        tb_left, tb_top, tb_right, tb_bottom = tb_rect
+        tb_h = tb_bottom - tb_top
+        if tb_h < 8 or (tb_right - tb_left) < 40:
+            return None
+
+        sample_y = tb_top + max(3, min(tb_h - 3, tb_h // 2))
+        if avoid_rect is not None:
+            sample_x = max(tb_left + 12, avoid_rect[0] - 8)
+            if avoid_rect[0] <= sample_x <= avoid_rect[2]:
+                sample_x = min(tb_right - 12, avoid_rect[2] + 8)
+        else:
+            sample_x = tb_right - 160
+            sample_x = max(tb_left + 12, min(tb_right - 12, sample_x))
+
+        hdc = self.user32.GetDC(None)
+        if not hdc:
+            return None
+        try:
+            pixel = int(self.gdi32.GetPixel(hdc, int(sample_x), int(sample_y)))
+            return colorref_to_hex(pixel)
+        finally:
+            self.user32.ReleaseDC(None, hdc)
+
+    def is_foreground_fullscreen_on_taskbar_monitor(self, self_hwnd: int, tb_hwnd: int | None) -> bool:
+        """Return True only when a fullscreen app covers the SAME monitor as the Windows taskbar."""
         fg = self.user32.GetForegroundWindow()
-        if not fg or fg == self_hwnd:
+        if not fg or int(fg) == self_hwnd or self.user32.IsIconic(fg):
             return False
 
         # Ignore desktop / shell / taskbar windows
         buf = self.ctypes.create_unicode_buffer(128)
         self.user32.GetClassNameW(fg, buf, 128)
-        if buf.value in ("Shell_TrayWnd", "Progman", "WorkerW", "NotifyIconOverflowWindow", "Windows.UI.Core.CoreWindow"):
+        if buf.value in (
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
+            "Progman",
+            "WorkerW",
+            "NotifyIconOverflowWindow",
+            "Windows.UI.Core.CoreWindow",
+            "XamlExplorerHostIslandWindow",
+        ):
             return False
+
+        fg_mon = self.user32.MonitorFromWindow(fg, self.MONITOR_DEFAULTTONEAREST)
+        if not fg_mon:
+            return False
+
+        # Multi-monitor fix: ignore fullscreen apps running on a DIFFERENT monitor than the taskbar
+        if tb_hwnd:
+            tb_mon = self.user32.MonitorFromWindow(self.wintypes.HWND(tb_hwnd), self.MONITOR_DEFAULTTONEAREST)
+            if tb_mon and int(tb_mon) != int(fg_mon):
+                return False
 
         fg_rect = self.RECT()
         if not self.user32.GetWindowRect(fg, self.ctypes.byref(fg_rect)):
             return False
 
-        mon = self.user32.MonitorFromWindow(fg, self.MONITOR_DEFAULTTONEAREST)
-        if not mon:
-            return False
         mi = self.MONITORINFO()
         mi.cbSize = self.ctypes.sizeof(self.MONITORINFO)
-        if not self.user32.GetMonitorInfoW(mon, self.ctypes.byref(mi)):
+        if not self.user32.GetMonitorInfoW(fg_mon, self.ctypes.byref(mi)):
             return False
 
         return is_rect_fullscreen(
@@ -321,8 +545,16 @@ class TaskbarOverlay:
         self._drag_start_x = 0
         self._drag_orig_offset = 0
         self._was_dragged = False
-        self._hidden_for_fullscreen = False
+        self._is_dragging = False
+        self._is_hovered = False
+        self._is_withdrawn = False
         self._last_render_key: str = ""
+        self._last_geom: tuple[int, int, int, int] | None = None
+        self._sampled_bg: str | None = None
+        self._last_bg_sample_ts: float = 0.0
+        self._current_bg: str = DEFAULT_DARK_TASKBAR_BG
+        self._hover_bg: str = adjust_hover_color(DEFAULT_DARK_TASKBAR_BG, light_bg=False)
+        self._bg_widgets: list[object] = []
 
     def stop(self) -> None:
         # Only set the thread-safe event; the main Tk thread checks it every 150ms and exits cleanly
@@ -340,11 +572,10 @@ class TaskbarOverlay:
         self._root = root
         root.title("Wireless Battery Taskbar")
         root.overrideredirect(True)
-        root.configure(bg=TRANSPARENT_KEY_COLOR)
+        root.configure(bg=self._current_bg, bd=0, highlightthickness=0)
         root.attributes("-topmost", True)
-        root.attributes("-transparentcolor", TRANSPARENT_KEY_COLOR)
 
-        container = tk.Frame(root, bg=TRANSPARENT_KEY_COLOR, padx=4, pady=1)
+        container = tk.Frame(root, bg=self._current_bg, padx=8, pady=2, bd=0, highlightthickness=0)
         container.pack()
 
         # Right-click context menu
@@ -386,7 +617,23 @@ class TaskbarOverlay:
         )
         menu.add_command(label="Quit", command=self._handle_quit)
 
+        def _apply_surface_bg(color: str) -> None:
+            for w in self._bg_widgets:
+                try:
+                    w.configure(bg=color)  # type: ignore[attr-defined]
+                except Exception:
+                    pass
+
+        def _on_enter(_event) -> None:
+            self._is_hovered = True
+            _apply_surface_bg(self._hover_bg)
+
+        def _on_leave(_event) -> None:
+            self._is_hovered = False
+            _apply_surface_bg(self._current_bg)
+
         def _on_press(event) -> None:
+            self._is_dragging = True
             self._drag_start_x = event.x_root
             self._drag_orig_offset = self._monitor.config.taskbar_x_offset
             self._was_dragged = False
@@ -396,16 +643,19 @@ class TaskbarOverlay:
             if abs(dx) >= 4:
                 self._was_dragged = True
             new_offset = self._drag_orig_offset + dx
-            tb_rect, tray_rect = win32.get_taskbar_rects()
-            if tb_rect:
+            _tb_hwnd, tb_rect, tray_rect, _vis = win32.get_taskbar_info()
+            if tb_rect and self._hwnd:
                 root.update_idletasks()
-                x, y = compute_taskbar_position(
-                    tb_rect, tray_rect, root.winfo_reqwidth(), root.winfo_reqheight(), x_offset=new_offset
-                )
-                root.geometry(f"+{x}+{y}")
+                w = max(1, root.winfo_reqwidth())
+                h = max(1, root.winfo_reqheight())
+                x, y = compute_taskbar_position(tb_rect, tray_rect, w, h, x_offset=new_offset)
+                self._last_geom = (x, y, w, h)
+                win32.place_above_taskbar(self._hwnd, x, y, w, h)
 
         def _on_release(event) -> None:
-            if self._was_dragged:
+            was_dragged = self._was_dragged
+            self._is_dragging = False
+            if was_dragged:
                 dx = event.x_root - self._drag_start_x
                 self._monitor.save_config({"taskbar_x_offset": self._drag_orig_offset + dx})
             else:
@@ -413,139 +663,224 @@ class TaskbarOverlay:
 
         def _on_right_click(event) -> None:
             try:
+                root.update_idletasks()
                 menu.tk_popup(event.x_root, event.y_root)
             finally:
-                menu.grab_release()
+                try:
+                    menu.grab_release()
+                except Exception:
+                    pass
 
         def _bind_widget(widget) -> None:
             widget.bind("<ButtonPress-1>", _on_press)
             widget.bind("<B1-Motion>", _on_drag)
             widget.bind("<ButtonRelease-1>", _on_release)
             widget.bind("<Button-3>", _on_right_click)
+            widget.bind("<Enter>", _on_enter)
+            widget.bind("<Leave>", _on_leave)
             widget.configure(cursor="hand2")
 
         _bind_widget(root)
         _bind_widget(container)
+        self._bg_widgets = [root, container]
 
+        # Start hidden until the first render builds labels and places the widget directly onto the taskbar
+        root.withdraw()
+        self._is_withdrawn = True
         root.update_idletasks()
-        hwnd = int(root.winfo_id())
-        self._hwnd = hwnd
-        win32.configure_overlay_window(hwnd)
+        # Resolve to the REAL top-level Win32 HWND (Tk's winfo_id() can be an inner child HWND)
+        root_hwnd = win32.get_root_hwnd(int(root.winfo_id()))
+        self._hwnd = root_hwnd
+        win32.configure_overlay_window(root_hwnd)
+
+        def _hide_overlay() -> None:
+            if not self._is_withdrawn:
+                root.withdraw()
+                self._is_withdrawn = True
+                self._last_geom = None
+
+        def _show_overlay(x: int, y: int, w: int, h: int) -> None:
+            if self._is_withdrawn:
+                root.geometry(f"{w}x{h}+{x}+{y}")
+                root.deiconify()
+                self._is_withdrawn = False
+                # Re-resolve & re-apply extended styles after deiconify in case Tk recreated flags
+                self._hwnd = win32.get_root_hwnd(int(root.winfo_id()))
+                win32.configure_overlay_window(self._hwnd)
 
         def _render() -> None:
-            if self._stop_event.is_set():
-                root.quit()
-                return
-
-            cfg = self._monitor.config
-            if not cfg.taskbar_enabled:
-                root.withdraw()
-                root.after(800, _render)
-                return
-
-            if win32.is_foreground_fullscreen(hwnd):
-                if not self._hidden_for_fullscreen:
-                    root.withdraw()
-                    self._hidden_for_fullscreen = True
-                root.after(600, _render)
-                return
-            elif self._hidden_for_fullscreen:
-                root.deiconify()
-                self._hidden_for_fullscreen = False
-                win32.keep_above_taskbar(hwnd)
-
-            light_tb = _is_windows_light_taskbar()
-            label_fg = "#1E293B" if light_tb else "#E2E8F0"
-            sep_fg = "#64748B" if light_tb else "#64748B"
-            readings = self._monitor.get_readings()
-            rows = format_taskbar_rows(
-                readings,
-                layout=cfg.taskbar_layout,
-                color_mode=cfg.taskbar_color_mode,
-                light_taskbar=light_tb,
-            )
-
-            render_key = repr((rows, cfg.taskbar_layout, cfg.taskbar_x_offset, light_tb))
-            if render_key != self._last_render_key:
-                self._last_render_key = render_key
-                for child in container.winfo_children():
-                    child.destroy()
-
-                font_size = 9 if len(rows) > 1 else 10
-                font_regular = ("Segoe UI", font_size)
-                font_bold = ("Segoe UI Semibold", font_size)
-
-                for row_segments in rows:
-                    row_frame = tk.Frame(container, bg=TRANSPARENT_KEY_COLOR)
-                    row_frame.pack(anchor="e")
-                    _bind_widget(row_frame)
-                    for idx, seg in enumerate(row_segments):
-                        if idx > 0:
-                            sep = tk.Label(
-                                row_frame,
-                                text=" · ",
-                                fg=sep_fg,
-                                bg=TRANSPARENT_KEY_COLOR,
-                                font=font_regular,
-                                padx=0,
-                                pady=0,
-                            )
-                            sep.pack(side="left")
-                            _bind_widget(sep)
-
-                        lbl = tk.Label(
-                            row_frame,
-                            text=f"{seg.label} ",
-                            fg=label_fg if not seg.is_dim else seg.color,
-                            bg=TRANSPARENT_KEY_COLOR,
-                            font=font_regular,
-                            padx=0,
-                            pady=0,
-                        )
-                        lbl.pack(side="left")
-                        _bind_widget(lbl)
-
-                        val = tk.Label(
-                            row_frame,
-                            text=seg.value,
-                            fg=seg.color,
-                            bg=TRANSPARENT_KEY_COLOR,
-                            font=font_bold,
-                            padx=0,
-                            pady=0,
-                        )
-                        val.pack(side="left")
-                        _bind_widget(val)
-
-                root.update_idletasks()
-                if not root.winfo_viewable():
-                    root.deiconify()
-
-            tb_rect, tray_rect = win32.get_taskbar_rects()
-            if tb_rect:
-                x, y = compute_taskbar_position(
-                    tb_rect,
-                    tray_rect,
-                    root.winfo_reqwidth(),
-                    root.winfo_reqheight(),
-                    x_offset=cfg.taskbar_x_offset,
-                )
-                root.geometry(f"+{x}+{y}")
-                win32.keep_above_taskbar(hwnd)
-
-            root.after(1000, _render)
-
-        def _check_stop() -> None:
             if self._stop_event.is_set():
                 try:
                     root.quit()
                 except Exception:
                     pass
                 return
-            root.after(150, _check_stop)
 
-        root.after(100, _render)
-        root.after(150, _check_stop)
+            try:
+                cfg = self._monitor.config
+                if not cfg.taskbar_enabled:
+                    _hide_overlay()
+                    return
+
+                tb_hwnd, tb_rect, tray_rect, tb_visible = win32.get_taskbar_info()
+                if not tb_rect or not tb_visible:
+                    _hide_overlay()
+                    return
+
+                hwnd = self._hwnd or win32.get_root_hwnd(int(root.winfo_id()))
+                self._hwnd = hwnd
+
+                if win32.is_foreground_fullscreen_on_taskbar_monitor(hwnd, tb_hwnd):
+                    _hide_overlay()
+                    return
+
+                # Refresh sampled taskbar color every 5 seconds so overlay blends into dark/light/accent taskbars
+                now = time.monotonic()
+                if self._sampled_bg is None or (now - self._last_bg_sample_ts) >= 5.0:
+                    avoid = None
+                    if not self._is_withdrawn and self._last_geom is not None:
+                        gx, gy, gw, gh = self._last_geom
+                        avoid = (gx, gy, gx + gw, gy + gh)
+                    sampled = win32.sample_taskbar_bg_hex(tb_rect, avoid_rect=avoid)
+                    if sampled:
+                        self._sampled_bg = sampled
+                    self._last_bg_sample_ts = now
+
+                if self._sampled_bg:
+                    bg_color = self._sampled_bg
+                    light_tb = is_light_hex_color(bg_color)
+                else:
+                    light_tb = _is_windows_light_taskbar()
+                    bg_color = DEFAULT_LIGHT_TASKBAR_BG if light_tb else DEFAULT_DARK_TASKBAR_BG
+
+                self._current_bg = bg_color
+                self._hover_bg = adjust_hover_color(bg_color, light_bg=light_tb)
+                active_bg = self._hover_bg if self._is_hovered else self._current_bg
+
+                label_fg = "#1E293B" if light_tb else "#E2E8F0"
+                sep_fg = "#64748B"
+                readings = self._monitor.get_readings()
+                rows = format_taskbar_rows(
+                    readings,
+                    layout=cfg.taskbar_layout,
+                    color_mode=cfg.taskbar_color_mode,
+                    light_taskbar=light_tb,
+                )
+
+                render_key = repr((rows, cfg.taskbar_layout, cfg.taskbar_x_offset, light_tb, bg_color))
+                if render_key != self._last_render_key:
+                    self._last_render_key = render_key
+                    for child in container.winfo_children():
+                        child.destroy()
+
+                    self._bg_widgets = [root, container]
+                    root.configure(bg=active_bg)
+                    container.configure(bg=active_bg)
+
+                    font_size = 9 if len(rows) > 1 else 10
+                    font_regular = ("Segoe UI", font_size)
+                    font_bold = ("Segoe UI Semibold", font_size)
+
+                    for row_segments in rows:
+                        row_frame = tk.Frame(container, bg=active_bg, bd=0, highlightthickness=0)
+                        row_frame.pack(anchor="e")
+                        _bind_widget(row_frame)
+                        self._bg_widgets.append(row_frame)
+                        for idx, seg in enumerate(row_segments):
+                            if idx > 0:
+                                sep = tk.Label(
+                                    row_frame,
+                                    text=" · ",
+                                    fg=sep_fg,
+                                    bg=active_bg,
+                                    font=font_regular,
+                                    bd=0,
+                                    highlightthickness=0,
+                                    padx=0,
+                                    pady=0,
+                                )
+                                sep.pack(side="left")
+                                _bind_widget(sep)
+                                self._bg_widgets.append(sep)
+
+                            lbl = tk.Label(
+                                row_frame,
+                                text=f"{seg.label} ",
+                                fg=label_fg if not seg.is_dim else seg.color,
+                                bg=active_bg,
+                                font=font_regular,
+                                bd=0,
+                                highlightthickness=0,
+                                padx=0,
+                                pady=0,
+                            )
+                            lbl.pack(side="left")
+                            _bind_widget(lbl)
+                            self._bg_widgets.append(lbl)
+
+                            val = tk.Label(
+                                row_frame,
+                                text=seg.value,
+                                fg=seg.color,
+                                bg=active_bg,
+                                font=font_bold,
+                                bd=0,
+                                highlightthickness=0,
+                                padx=0,
+                                pady=0,
+                            )
+                            val.pack(side="left")
+                            _bind_widget(val)
+                            self._bg_widgets.append(val)
+
+                    root.update_idletasks()
+                    # Force geometry re-placement after content size changed
+                    self._last_geom = None
+
+                if not self._is_dragging:
+                    w = max(1, root.winfo_reqwidth())
+                    h = max(1, root.winfo_reqheight())
+                    x, y = compute_taskbar_position(
+                        tb_rect,
+                        tray_rect,
+                        w,
+                        h,
+                        x_offset=cfg.taskbar_x_offset,
+                    )
+                    if self._is_withdrawn:
+                        _show_overlay(x, y, w, h)
+                        hwnd = self._hwnd or hwnd
+                    geom = (x, y, w, h)
+                    if geom != self._last_geom:
+                        self._last_geom = geom
+                        win32.place_above_taskbar(hwnd, x, y, w, h)
+                    else:
+                        win32.keep_above_taskbar(hwnd)
+            except Exception as exc:
+                _log_taskbar_error(f"render error: {exc}")
+            finally:
+                if not self._stop_event.is_set():
+                    root.after(500, _render)
+
+        def _keep_alive() -> None:
+            """Fast lightweight tick to keep overlay above the taskbar and check shutdown cleanly."""
+            if self._stop_event.is_set():
+                try:
+                    root.quit()
+                except Exception:
+                    pass
+                return
+            try:
+                if not self._is_withdrawn and not self._is_dragging and self._hwnd:
+                    win32.keep_above_taskbar(self._hwnd)
+            except Exception:
+                pass
+            finally:
+                if not self._stop_event.is_set():
+                    root.after(200, _keep_alive)
+
+        root.after(80, _render)
+        root.after(200, _keep_alive)
         try:
             root.mainloop()
         finally:
