@@ -69,6 +69,33 @@ class TestUpdater(unittest.TestCase):
             self.assertFalse(res["update_available"])
             self.assertIn("Could not reach GitHub", res["error"])
 
+    def test_check_exe_release_update_finds_asset(self) -> None:
+        from battery_monitor.updater import LATEST_RELEASE_API_URL
+
+        def fake_fetch(url: str, _timeout: float) -> bytes:
+            self.assertEqual(url, LATEST_RELEASE_API_URL)
+            return json.dumps(
+                {
+                    "tag_name": "v9.9.9",
+                    "name": "Wireless Battery Monitor v9.9.9",
+                    "html_url": "https://github.com/UmarAfzal1337/wireless-battery-monitor/releases/tag/v9.9.9",
+                    "published_at": "2027-01-01T03:00:00Z",
+                    "assets": [
+                        {
+                            "name": "WirelessBatteryMonitor.exe",
+                            "browser_download_url": "https://github.com/UmarAfzal1337/wireless-battery-monitor/releases/download/v9.9.9/WirelessBatteryMonitor.exe",
+                        }
+                    ],
+                }
+            ).encode("utf-8")
+
+        res = check_for_updates(fetch_fn=fake_fetch, frozen_override=True)
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["update_available"])
+        self.assertEqual(res["install_method"], "exe")
+        self.assertEqual(res["remote_version"], "9.9.9")
+        self.assertTrue(res["download_url"].endswith("WirelessBatteryMonitor.exe"))
+
     def test_extract_zip_safely_preserves_venv_and_blocks_traversal(self) -> None:
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:

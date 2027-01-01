@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import platform
 import queue
+import sys
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +16,8 @@ from urllib.parse import urlparse
 from .monitor import BatteryMonitorService
 from .updater import apply_update, check_for_updates
 
-WEB_DIR = Path(__file__).parent / "web"
+_BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+WEB_DIR = _BUNDLE_ROOT / "battery_monitor" / "web"
 
 
 class LocalDashboardServer:
@@ -128,8 +130,11 @@ class LocalDashboardServer:
                 if path == "/api/update/apply":
                     result = apply_update()
                     self._send_json(result, status=HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST)
-                    if result.get("ok") and on_restart_request:
-                        threading.Timer(0.6, on_restart_request).start()
+                    if result.get("ok"):
+                        if result.get("self_restarting") and on_shutdown_request:
+                            threading.Timer(0.6, on_shutdown_request).start()
+                        elif on_restart_request:
+                            threading.Timer(0.6, on_restart_request).start()
                     return
 
                 if path == "/api/shutdown":

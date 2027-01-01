@@ -1,14 +1,16 @@
-"""In-app GitHub update checker and one-click updater for Wireless Battery Monitor."""
+"""In-app GitHub update checker and one-click updater (supports Git, ZIP, and standalone Windows .exe)."""
 
 from __future__ import annotations
 
 import io
 import json
+import os
 import platform
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -20,9 +22,12 @@ GITHUB_OWNER = "UmarAfzal1337"
 GITHUB_REPO = "wireless-battery-monitor"
 GITHUB_BRANCH = "main"
 REPO_URL = f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}"
+RELEASES_URL = f"{REPO_URL}/releases/latest"
+LATEST_RELEASE_API_URL = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
 COMMITS_API_URL = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/commits/{GITHUB_BRANCH}"
 RAW_INIT_URL = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/{GITHUB_BRANCH}/battery_monitor/__init__.py"
 ARCHIVE_ZIP_URL = f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}/archive/refs/heads/{GITHUB_BRANCH}.zip"
+EXE_ASSET_NAME = "WirelessBatteryMonitor.exe"
 
 _USER_AGENT = f"WirelessBatteryMonitor/{__version__}"
 
@@ -33,7 +38,7 @@ def default_repo_dir() -> Path:
 
 
 def parse_version_tuple(version: str) -> tuple[int, ...]:
-    """Parse a semantic version string like '1.3.0' into a comparable integer tuple."""
+    """Parse a semantic version string like 'v1.4.0' or '1.4.0' into a comparable integer tuple."""
     nums = re.findall(r"\d+", version or "")
     return tuple(int(n) for n in nums) if nums else (0,)
 
@@ -92,16 +97,35 @@ def is_update_available(
     return False
 
 
+def _find_exe_asset_url(release_data: dict[str, Any]) -> str | None:
+    for asset in release_data.get("assets") or []:
+        name = str(asset.get("name") or "")
+        url = str(asset.get("browser_download_url") or "")
+        if name.lower() == EXE_ASSET_NAME.lower() and url:
+            return url
+    for asset in release_data.get("assets") or []:
+        name = str(asset.get("name") or "")
+        url = str(asset.get("browser_download_url") or "")
+        if name.lower().endswith(".exe") and url:
+            return url
+    return None
+
+
 def check_for_updates(
     repo_dir: Path | None = None,
     fetch_fn: Callable[[str, float], bytes] = _http_get_bytes,
     timeout: float = 8.0,
+    frozen_override: bool | None = None,
 ) -> dict[str, Any]:
-    """Query GitHub for the latest version/commit on main and compare with the local install."""
+    """Query GitHub for the latest release (for .exe) or commit (for git/zip) and compare locally."""
+    is_frozen = bool(getattr(sys, "frozen", False)) if frozen_override is None else frozen_override
+
+    if is_frozen:
+        return _check_exe_release_update(fetch_fn=fetch_fn, timeout=timeout)
+
     root = repo_dir or default_repo_dir()
     local_sha = get_local_git_sha(root)
-    is_frozen = bool(getattr(sys, "frozen", False))
-    install_method = "exe" if is_frozen else ("git" if (root / ".git").exists() and shutil.which("git") else "zip")
+    install_method = "git" if (root / ".git").exists() and shutil.which("git") else "zip"
 
     try:
         commit_raw = fetch_fn(COMMITS_API_URL, timeout)
@@ -118,7 +142,7 @@ def check_for_updates(
             "current_sha": local_sha[:7] if local_sha else None,
             "update_available": False,
             "repo_url": REPO_URL,
-            "can_auto_update": not is_frozen,
+            "can_auto_update": True,
             "install_method": install_method,
         }
 
@@ -142,8 +166,50 @@ def check_for_updates(
         "commit_message": commit_message,
         "commit_date": commit_date,
         "repo_url": REPO_URL,
-        "can_auto_update": not is_frozen,
+        "can_auto_update": True,
         "install_method": install_method,
+    }
+
+
+def _check_exe_release_update(
+    fetch_fn: Callable[[str, float], bytes] = _http_get_bytes,
+    timeout: float = 8.0,
+) -> dict[str, Any]:
+    try:
+        raw = fetch_fn(LATEST_RELEASE_API_URL, timeout)
+        rel = json.loads(raw.decode("utf-8"))
+        tag = str(rel.get("tag_name") or "").lstrip("vV").strip()
+        name = str(rel.get("name") or f"v{tag}").strip()
+        html_url = str(rel.get("html_url") or RELEASES_URL)
+        exe_url = _find_exe_asset_url(rel)
+        published = str(rel.get("published_at") or "")
+    except Exception as exc:
+        return {
+            "ok": False,
+            "error": f"Could not check GitHub Releases ({exc})",
+            "current_version": __version__,
+            "current_sha": None,
+            "update_available": False,
+            "repo_url": RELEASES_URL,
+            "can_auto_update": False,
+            "install_method": "exe",
+        }
+
+    available = is_update_available(__version__, tag or None, None, None)
+    return {
+        "ok": True,
+        "error": None,
+        "current_version": __version__,
+        "remote_version": tag or __version__,
+        "current_sha": None,
+        "remote_sha": None,
+        "update_available": available,
+        "commit_message": name,
+        "commit_date": published,
+        "repo_url": html_url,
+        "download_url": exe_url,
+        "can_auto_update": bool(exe_url and platform.system() == "Windows"),
+        "install_method": "exe",
     }
 
 
@@ -174,17 +240,65 @@ def extract_zip_safely(zip_bytes: bytes, dest_dir: Path) -> int:
     return extracted
 
 
+def _apply_exe_update(fetch_fn: Callable[[str, float], bytes] = _http_get_bytes) -> dict[str, Any]:
+    check = _check_exe_release_update(fetch_fn=fetch_fn, timeout=10.0)
+    if not check.get("ok"):
+        return {"ok": False, "method": "exe", "error": check.get("error") or "Release lookup failed"}
+    download_url = check.get("download_url")
+    if not download_url:
+        return {"ok": False, "method": "exe", "error": "No Windows .exe asset found in the latest GitHub Release."}
+
+    current_exe = Path(sys.executable).resolve()
+    staged_exe = current_exe.with_suffix(".exe.new")
+
+    try:
+        payload = fetch_fn(download_url, 90.0)
+        if len(payload) < 500_000 or not payload.startswith(b"MZ"):
+            return {"ok": False, "method": "exe", "error": "Downloaded file does not look like a valid Windows executable."}
+        staged_exe.write_bytes(payload)
+    except Exception as exc:
+        return {"ok": False, "method": "exe", "error": f"Failed to download new executable: {exc}"}
+
+    # Launch a tiny hidden batch helper that waits for this PID to exit, swaps the .exe, and relaunches
+    helper_bat = Path(tempfile.gettempdir()) / f"wbm_update_{os.getpid()}.bat"
+    pid = os.getpid()
+    bat_script = (
+        "@echo off\r\n"
+        f":waitloop\r\n"
+        f'tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL\r\n'
+        "if not errorlevel 1 (\r\n"
+        "  ping -n 2 127.0.0.1 >NUL\r\n"
+        "  goto waitloop\r\n"
+        ")\r\n"
+        f'move /Y "{staged_exe}" "{current_exe}" >NUL\r\n'
+        f'start "" "{current_exe}" --no-open\r\n'
+        'del "%~f0"\r\n'
+    )
+    helper_bat.write_text(bat_script, encoding="utf-8")
+
+    subprocess.Popen(
+        ["cmd.exe", "/c", str(helper_bat)],
+        creationflags=(
+            getattr(subprocess, "DETACHED_PROCESS", 0)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        ),
+    )
+    return {
+        "ok": True,
+        "method": "exe",
+        "self_restarting": True,
+        "message": f"Downloaded v{check.get('remote_version')} — replacing executable and restarting.",
+    }
+
+
 def apply_update(
     repo_dir: Path | None = None,
     fetch_fn: Callable[[str, float], bytes] = _http_get_bytes,
 ) -> dict[str, Any]:
-    """Pull the latest code via git (or GitHub zip archive) and sync dependencies."""
+    """Apply the latest update via standalone .exe release swap, git pull, or GitHub zip archive."""
     if getattr(sys, "frozen", False):
-        return {
-            "ok": False,
-            "error": "Standalone .exe builds cannot self-update automatically. Download the latest version from GitHub.",
-            "repo_url": REPO_URL,
-        }
+        return _apply_exe_update(fetch_fn=fetch_fn)
 
     root = repo_dir or default_repo_dir()
     is_git = (root / ".git").exists() and bool(shutil.which("git"))
@@ -214,7 +328,6 @@ def apply_update(
         except Exception as exc:
             return {"ok": False, "method": "zip", "error": f"Zip update failed: {exc}"}
 
-    # Sync Python dependencies if requirements.txt exists
     req_file = root / "requirements.txt"
     if req_file.exists():
         try:
@@ -228,17 +341,24 @@ def apply_update(
         except Exception:
             pass
 
-    return {"ok": True, "method": method, "message": message}
+    return {"ok": True, "method": method, "self_restarting": False, "message": message}
 
 
 def spawn_restarted_process(repo_dir: Path | None = None, open_browser: bool = False) -> None:
     """Launch a fresh copy of Wireless Battery Monitor so the updated code takes over."""
-    root = repo_dir or default_repo_dir()
-    cmd = [sys.executable, "-m", "battery_monitor"]
-    if open_browser:
-        cmd.append("--open")
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable]
+        if not open_browser:
+            cmd.append("--no-open")
+        cwd = str(Path(sys.executable).resolve().parent)
+    else:
+        root = repo_dir or default_repo_dir()
+        cmd = [sys.executable, "-m", "battery_monitor"]
+        if open_browser:
+            cmd.append("--open")
+        cwd = str(root)
 
-    kwargs: dict[str, Any] = {"cwd": str(root)}
+    kwargs: dict[str, Any] = {"cwd": cwd}
     if platform.system() == "Windows":
         kwargs["creationflags"] = (
             getattr(subprocess, "DETACHED_PROCESS", 0)

@@ -66,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-tray", action="store_true", help="Run local dashboard server without system tray icon")
     parser.add_argument("--no-taskbar", action="store_true", help="Disable the Windows taskbar battery text overlay")
     parser.add_argument("--open", dest="open_browser", action="store_true", help="Open the dashboard automatically on startup")
+    parser.add_argument("--no-open", dest="no_open", action="store_true", help="Do not open the dashboard automatically on startup")
     parser.add_argument("--port", type=int, default=None, help="Local dashboard port (default: 47821)")
     parser.add_argument("--interval", type=int, default=None, help="Polling interval in seconds (default: 15)")
     return parser
@@ -123,10 +124,19 @@ def main(argv: list[str] | None = None) -> int:
         spawn_restarted_process(open_browser=False)
 
     server = LocalDashboardServer(service, port=port, on_shutdown_request=_shutdown, on_restart_request=_restart)
-    url = server.start()
+    try:
+        url = server.start()
+    except OSError:
+        # Another instance is already running on this port — bring up its dashboard and exit cleanly
+        service.stop()
+        if not args.no_open:
+            webbrowser.open(f"http://127.0.0.1:{port}")
+        return 0
+
     print(f"Wireless Battery Monitor v{__version__} running locally at {url}")
 
-    if args.open_browser:
+    should_open = (args.open_browser or bool(getattr(sys, "frozen", False))) and not args.no_open
+    if should_open:
         webbrowser.open(url)
 
     signal.signal(signal.SIGINT, lambda *_: (_shutdown(), sys.exit(0)))
