@@ -35,20 +35,37 @@ STEELSERIES_MICE: dict[int, tuple[str, str, str, bool]] = {
 
 # SteelSeries Arctis headsets: pid -> name
 STEELSERIES_HEADSETS: dict[int, str] = {
+    # Arctis Nova 7 / 7X / 7P (original discrete 0..4 battery)
     0x2202: "SteelSeries Arctis Nova 7",
     0x2206: "SteelSeries Arctis Nova 7X",
     0x220A: "SteelSeries Arctis Nova 7P",
-    0x223A: "SteelSeries Arctis Nova 7 Diablo",
+    0x223A: "SteelSeries Arctis Nova 7 Diablo IV",
+    0x227A: "SteelSeries Arctis Nova 7 WoW",
+    0x22A4: "SteelSeries Arctis Nova 7X",
+    # Arctis Nova 7 / 7X / 7P (Gen 2 / Jan 2026+ firmware: direct 0..100% battery)
+    0x22A1: "SteelSeries Arctis Nova 7",
+    0x227E: "SteelSeries Arctis Nova 7 Gen 2",
     0x2258: "SteelSeries Arctis Nova 7X",
+    0x229E: "SteelSeries Arctis Nova 7X",
+    0x22AD: "SteelSeries Arctis Nova 7X",
+    0x22A9: "SteelSeries Arctis Nova 7 Diablo IV",
+    0x22A5: "SteelSeries Arctis Nova 7X",
+    0x22A7: "SteelSeries Arctis Nova 7P",
+    0x2298: "SteelSeries Arctis Nova 7P",
+    # Arctis Nova 5 / 5X / 5P & Nova 3P / 3X Wireless (percent in byte 3, charging in byte 4)
     0x2232: "SteelSeries Arctis Nova 5",
     0x2253: "SteelSeries Arctis Nova 5X",
     0x2264: "SteelSeries Arctis Nova 5P",
+    0x2269: "SteelSeries Arctis Nova 3P Wireless",
+    0x226D: "SteelSeries Arctis Nova 3X Wireless",
+    # Legacy Arctis
     0x12AD: "SteelSeries Arctis 7 (2019)",
     0x12C2: "SteelSeries Arctis 9",
     0x12B3: "SteelSeries Arctis 1 Wireless",
 }
 
-STEELSERIES_NOVA5_PIDS: set[int] = {0x2232, 0x2253, 0x2264}
+STEELSERIES_NOVA5_PIDS: set[int] = {0x2232, 0x2253, 0x2264, 0x2269, 0x226D}
+STEELSERIES_NOVA7_DISCRETE_PIDS: set[int] = {0x2202, 0x2206, 0x220A, 0x223A, 0x227A, 0x22A4}
 
 # HyperX NGENUITY Universal (50 02 -> 51 02 PP ST)
 HYPERX_UNIVERSAL: dict[int, tuple[str, DeviceKind]] = {
@@ -63,7 +80,11 @@ HYPERX_UNIVERSAL: dict[int, tuple[str, DeviceKind]] = {
 }
 
 
-def parse_steelseries_headset_reply(raw: bytes, is_nova5: bool = False) -> tuple[bool, int | None, bool]:
+def parse_steelseries_headset_reply(
+    raw: bytes,
+    is_nova5: bool = False,
+    is_discrete: bool = False,
+) -> tuple[bool, int | None, bool]:
     """Parse SteelSeries Arctis 0xB0 status reply -> (online, percent, charging)."""
     if not raw or len(raw) < 4:
         return False, None, False
@@ -78,11 +99,16 @@ def parse_steelseries_headset_reply(raw: bytes, is_nova5: bool = False) -> tuple
         pct = d[3] if 0 <= d[3] <= 100 else None
         charging = d[4] == 0x01
         return True, pct, charging
-    if len(d) >= 4 and 1 <= d[2] <= 4:
-        return True, d[2] * 25, d[3] == 1
-    if len(d) >= 4 and 5 <= d[2] <= 100:
-        return True, d[2], d[3] == 1
-    return False, None, False
+    # Nova 7 / 7X / 7P: d[3] == 0x00 is offline, 0x01/0x02 is charging
+    if d[3] == 0x00:
+        return False, None, False
+    charging = d[3] in (0x01, 0x02)
+    if is_discrete:
+        if 0 <= d[2] <= 4:
+            return True, min(100, d[2] * 25), charging
+        return False, None, False
+    pct = min(100, d[2]) if d[2] <= 100 else None
+    return (pct is not None), pct, charging
 
 
 def parse_steelseries_aerox(raw: bytes, gen2: bool = False) -> tuple[int | None, bool, bool]:
@@ -213,6 +239,7 @@ class GamingBrandsProvider:
             seen_ids.add(dev_id)
             name = STEELSERIES_HEADSETS[pid]
             is_nova5 = pid in STEELSERIES_NOVA5_PIDS
+            is_discrete = pid in STEELSERIES_NOVA7_DISCRETE_PIDS
 
             # Prefer interface 3 (0xFFC0:0x0001), then other 0xFFC0, then 0xFF00
             candidates.sort(
@@ -235,7 +262,9 @@ class GamingBrandsProvider:
                     buf[1] = 0xB0  # Arctis Nova status/battery query
                     handle.write(bytes(buf))
                     raw = handle.read(128, timeout_ms=280)
-                    online, pct, charging = parse_steelseries_headset_reply(raw, is_nova5=is_nova5)
+                    online, pct, charging = parse_steelseries_headset_reply(
+                        raw, is_nova5=is_nova5, is_discrete=is_discrete
+                    )
                     if online and pct is not None:
                         reading = DeviceReading(
                             device_id=dev_id,

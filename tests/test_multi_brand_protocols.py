@@ -177,6 +177,21 @@ class TestMultiBrandProtocols(unittest.TestCase):
         self.assertEqual(h_if3.writes[0][:2], bytes([0x00, 0xB0]))
         self.assertEqual(h_if5.writes, [])
 
+        # Arctis Nova 7 (1038:22A1) direct percentage & charging (d[3]=0x01/0x02 charging, 0x00 offline)
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x00, 68, 0x03]), is_nova5=False, is_discrete=False), (True, 68, False))
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x00, 4, 0x01]), is_nova5=False, is_discrete=False), (True, 4, True))
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x00, 68, 0x00]), is_nova5=False, is_discrete=False), (False, None, False))
+        # Discrete Nova 7 (0x2202) maps 0..4 -> 0..100
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x00, 3, 0x03]), is_nova5=False, is_discrete=True), (True, 75, False))
+
+        n7_if3 = HidDeviceInfo(0x1038, 0x22A1, b"n7-if3", interface_number=3, usage_page=0xFFC0, usage=0x0001)
+        h_n7 = _FakeHandle(bytes([0xB0, 0x00, 81, 0x02]) + bytes(60))
+        n7_readings = GamingBrandsProvider().poll(_FakeBackend([n7_if3], {b"n7-if3": h_n7}))
+        self.assertEqual(len(n7_readings), 1)
+        self.assertEqual(n7_readings[0].name, "SteelSeries Arctis Nova 7")
+        self.assertEqual(n7_readings[0].battery_percent, 81)
+        self.assertTrue(n7_readings[0].charging)
+
 
 if __name__ == "__main__":
     unittest.main()
