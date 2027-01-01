@@ -13,6 +13,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from .monitor import BatteryMonitorService
+from .updater import apply_update, check_for_updates
 
 WEB_DIR = Path(__file__).parent / "web"
 
@@ -26,11 +27,13 @@ class LocalDashboardServer:
         host: str = "127.0.0.1",
         port: int = 47821,
         on_shutdown_request: Callable[[], None] | None = None,
+        on_restart_request: Callable[[], None] | None = None,
     ) -> None:
         self.monitor = monitor
         self.host = host
         self.port = port
         self._on_shutdown_request = on_shutdown_request
+        self._on_restart_request = on_restart_request
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -42,6 +45,7 @@ class LocalDashboardServer:
     def start(self) -> str:
         monitor = self.monitor
         on_shutdown_request = self._on_shutdown_request
+        on_restart_request = self._on_restart_request
         index_html_path = WEB_DIR / "index.html"
 
         class Handler(BaseHTTPRequestHandler):
@@ -92,6 +96,10 @@ class LocalDashboardServer:
                     self._send_json(monitor.scan_hid_devices())
                     return
 
+                if path == "/api/update/check":
+                    self._send_json(check_for_updates())
+                    return
+
                 if path == "/api/events":
                     self._handle_sse()
                     return
@@ -115,6 +123,13 @@ class LocalDashboardServer:
                         return
                     cfg = monitor.save_config(updates)
                     self._send_json({"ok": True, "config": cfg.to_dict()})
+                    return
+
+                if path == "/api/update/apply":
+                    result = apply_update()
+                    self._send_json(result, status=HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST)
+                    if result.get("ok") and on_restart_request:
+                        threading.Timer(0.6, on_restart_request).start()
                     return
 
                 if path == "/api/shutdown":

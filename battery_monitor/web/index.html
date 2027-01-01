@@ -523,6 +523,14 @@
         <button class="tab-btn" data-tab="scanner">HID Scanner</button>
         <button class="tab-btn" data-tab="settings">Settings</button>
       </div>
+      <button class="btn" id="checkUpdatesBtn" title="Check GitHub for new versions">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Check Updates
+      </button>
       <button class="btn" id="refreshBtn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
@@ -533,6 +541,7 @@
   </header>
 
   <div id="infoBanner" class="banner"></div>
+  <div id="updateBanner" class="banner"></div>
 
   <!-- Devices Tab -->
   <section id="tab-devices">
@@ -942,6 +951,99 @@
     } catch {}
   }
 
+  function hideUpdateBanner() {
+    document.getElementById('updateBanner').style.display = 'none';
+  }
+
+  async function applyUpdateNow() {
+    const banner = document.getElementById('updateBanner');
+    banner.className = 'banner';
+    banner.style.display = 'flex';
+    banner.innerHTML = `<span><strong>Installing update…</strong> Pulling latest version from GitHub and restarting.</span>`;
+    try {
+      const res = await fetch('/api/update/apply', { method: 'POST' });
+      const data = await res.json();
+      if (!data.ok) {
+        banner.className = 'banner warn';
+        banner.innerHTML = `
+          <span><strong>Update failed:</strong> ${escapeHtml(data.error || 'Unknown error')}</span>
+          <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+        return;
+      }
+      banner.innerHTML = `<span><strong>Update installed!</strong> Restarting Wireless Battery Monitor… this page will refresh automatically.</span>`;
+      showToast('Restarting with new version…');
+      // Wait for restarted server to come back online and reload the dashboard
+      setTimeout(() => {
+        const poll = setInterval(async () => {
+          try {
+            const r = await fetch('/api/status', { cache: 'no-store' });
+            if (r.ok) {
+              clearInterval(poll);
+              window.location.href = '/';
+            }
+          } catch {}
+        }, 900);
+      }, 1500);
+    } catch {
+      banner.className = 'banner warn';
+      banner.innerHTML = `
+        <span><strong>Update request failed.</strong> Try running <code>git pull</code> manually.</span>
+        <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+    }
+  }
+
+  async function checkForUpdates() {
+    const btn = document.getElementById('checkUpdatesBtn');
+    const banner = document.getElementById('updateBanner');
+    btn.disabled = true;
+    banner.className = 'banner';
+    banner.style.display = 'flex';
+    banner.innerHTML = `<span>Checking GitHub for updates…</span>`;
+    try {
+      const res = await fetch('/api/update/check', { cache: 'no-store' });
+      const data = await res.json();
+      if (!data.ok) {
+        banner.className = 'banner warn';
+        banner.innerHTML = `
+          <span><strong>Update check failed:</strong> ${escapeHtml(data.error || 'Could not reach GitHub')}</span>
+          <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+        return;
+      }
+      if (data.update_available) {
+        const verDiff = data.remote_version && data.remote_version !== data.current_version
+          ? `v${escapeHtml(data.current_version)} → <strong>v${escapeHtml(data.remote_version)}</strong>`
+          : `new commit <code>${escapeHtml(data.remote_sha || '')}</code>`;
+        const summary = data.commit_message ? ` — ${escapeHtml(data.commit_message)}` : '';
+        const actionBtn = data.can_auto_update
+          ? `<button class="btn btn-primary" onclick="applyUpdateNow()">Update &amp; Restart</button>`
+          : `<a class="btn btn-primary" href="${escapeHtml(data.repo_url)}" target="_blank" rel="noopener" style="text-decoration:none;">Download on GitHub</a>`;
+        banner.className = 'banner';
+        banner.innerHTML = `
+          <span><strong>Update available:</strong> ${verDiff}${summary}</span>
+          <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
+            ${actionBtn}
+            <a class="btn" href="${escapeHtml(data.repo_url)}" target="_blank" rel="noopener" style="text-decoration:none;">GitHub</a>
+            <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>
+          </div>`;
+      } else {
+        const sha = data.current_sha ? ` • ${escapeHtml(data.current_sha)}` : '';
+        banner.className = 'banner';
+        banner.innerHTML = `
+          <span><strong>You're up to date!</strong> Running v${escapeHtml(data.current_version)}${sha}.</span>
+          <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+        showToast("You're up to date!");
+      }
+    } catch {
+      banner.className = 'banner warn';
+      banner.innerHTML = `
+        <span><strong>Update check failed:</strong> Could not contact local server.</span>
+        <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById('checkUpdatesBtn').addEventListener('click', checkForUpdates);
   document.getElementById('refreshBtn').addEventListener('click', refreshNow);
   document.getElementById('runScanBtn').addEventListener('click', runHidScan);
   document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
@@ -949,6 +1051,11 @@
 
   // Initial fetch + SSE live stream
   fetch('/api/status').then(r => r.json()).then(renderSnapshot).catch(() => {});
+
+  if (new URLSearchParams(window.location.search).get('check_update') === '1') {
+    checkForUpdates();
+    window.history.replaceState({}, '', '/');
+  }
 
   const es = new EventSource('/api/events');
   es.onmessage = (ev) => {

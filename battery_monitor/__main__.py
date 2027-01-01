@@ -115,7 +115,14 @@ def main(argv: list[str] | None = None) -> int:
         server.stop()
         service.stop()
 
-    server = LocalDashboardServer(service, port=port, on_shutdown_request=_shutdown)
+    def _restart() -> None:
+        from .updater import spawn_restarted_process
+
+        _shutdown()
+        time.sleep(0.4)
+        spawn_restarted_process(open_browser=False)
+
+    server = LocalDashboardServer(service, port=port, on_shutdown_request=_shutdown, on_restart_request=_restart)
     url = server.start()
     print(f"Wireless Battery Monitor v{__version__} running locally at {url}")
 

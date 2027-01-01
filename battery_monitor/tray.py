@@ -119,6 +119,9 @@ class TrayController:
         def _refresh(icon, item):
             threading.Thread(target=self._monitor.trigger_refresh, daemon=True).start()
 
+        def _check_updates(icon, item):
+            webbrowser.open(f"{self._url}/?check_update=1")
+
         def _toggle_taskbar(icon, item):
             self._monitor.save_config({"taskbar_enabled": not self._monitor.config.taskbar_enabled})
 
@@ -148,6 +151,7 @@ class TrayController:
                     pystray.Menu.SEPARATOR,
                     pystray.MenuItem("Open Dashboard", _open_dashboard, default=True),
                     pystray.MenuItem("Refresh Now", _refresh),
+                    pystray.MenuItem("Check for Updates", _check_updates),
                 ]
             )
             if platform.system() == "Windows":

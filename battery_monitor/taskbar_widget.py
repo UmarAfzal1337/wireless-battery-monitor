@@ -357,6 +357,10 @@ class TaskbarOverlay:
             label="Refresh Now",
             command=lambda: threading.Thread(target=self._monitor.trigger_refresh, daemon=True).start(),
         )
+        menu.add_command(
+            label="Check for Updates",
+            command=lambda: webbrowser.open(f"{self._url}/?check_update=1"),
+        )
         menu.add_separator()
         menu.add_command(
             label="Layout: Stacked (like Date/Time)",
