@@ -16,7 +16,13 @@ from battery_monitor.protocols.chinese_oem import (
     parse_xenta_frame,
 )
 from battery_monitor.protocols.controllers import parse_dualshock4_report, parse_dualsense_report
-from battery_monitor.protocols.gaming_brands import parse_asus_rog_reply, parse_steelseries_aerox
+from battery_monitor.hid_backend import HidDeviceInfo
+from battery_monitor.protocols.gaming_brands import (
+    GamingBrandsProvider,
+    parse_asus_rog_reply,
+    parse_steelseries_aerox,
+    parse_steelseries_headset_reply,
+)
 from battery_monitor.protocols.logitech import (
     parse_battery_status_1000,
     parse_battery_voltage_1001,
@@ -120,6 +126,56 @@ class TestMultiBrandProtocols(unittest.TestCase):
         self.assertEqual(AppConfig.from_dict({"theme": "rain"}).theme, "rain")
         self.assertEqual(AppConfig.from_dict({"theme": "cyberpunk"}).theme, "cyberpunk")
         self.assertEqual(AppConfig.from_dict({"theme": "nonexistent"}).theme, "obsidian")
+
+    def test_steelseries_arctis_nova_5_2232(self) -> None:
+        # Nova 5 0xB0 reply: [0]=0xB0, [1]=0x03 (online) / 0x02 (offline), [3]=percent, [4]=0x01 (charging) / 0x03 (battery)
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x03, 0x02, 84, 0x03]), is_nova5=True), (True, 84, False))
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x03, 0x02, 97, 0x01]), is_nova5=True), (True, 97, True))
+        self.assertEqual(parse_steelseries_headset_reply(bytes([0xB0, 0x02, 0x00, 0, 0x00]), is_nova5=True), (False, None, False))
+
+        # Provider must prefer IF3 (0xFFC0:0x0001) even if IF5 (0xFF00:0x0001) is enumerated first
+        class _FakeHandle:
+            def __init__(self, reply: bytes) -> None:
+                self._reply = reply
+                self.writes: list[bytes] = []
+
+            def write(self, data: bytes) -> int:
+                self.writes.append(data)
+                return len(data)
+
+            def read(self, length: int, timeout_ms: int = 500) -> bytes:
+                return self._reply
+
+            def close(self) -> None:
+                pass
+
+        class _FakeBackend:
+            available = True
+
+            def __init__(self, devs, handles) -> None:
+                self._devs = devs
+                self._handles = handles
+
+            def enumerate(self, vid: int = 0, pid: int = 0):
+                return [d for d in self._devs if d.vendor_id == vid]
+
+            def open_path(self, path):
+                return self._handles[path]
+
+        if4 = HidDeviceInfo(0x1038, 0x2232, b"if4", interface_number=4, usage_page=0x000C, usage=0x0001)
+        if5 = HidDeviceInfo(0x1038, 0x2232, b"if5", interface_number=5, usage_page=0xFF00, usage=0x0001)
+        if3 = HidDeviceInfo(0x1038, 0x2232, b"if3", interface_number=3, usage_page=0xFFC0, usage=0x0001)
+
+        h_if5 = _FakeHandle(b"")
+        h_if3 = _FakeHandle(bytes([0xB0, 0x03, 0x02, 73, 0x01]) + bytes(59))
+        readings = GamingBrandsProvider().poll(_FakeBackend([if4, if5, if3], {b"if5": h_if5, b"if3": h_if3}))
+
+        self.assertEqual(len(readings), 1)
+        self.assertEqual(readings[0].name, "SteelSeries Arctis Nova 5")
+        self.assertEqual(readings[0].battery_percent, 73)
+        self.assertTrue(readings[0].charging)
+        self.assertEqual(h_if3.writes[0][:2], bytes([0x00, 0xB0]))
+        self.assertEqual(h_if5.writes, [])
 
 
 if __name__ == "__main__":

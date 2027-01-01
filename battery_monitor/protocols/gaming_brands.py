@@ -39,11 +39,16 @@ STEELSERIES_HEADSETS: dict[int, str] = {
     0x2206: "SteelSeries Arctis Nova 7X",
     0x220A: "SteelSeries Arctis Nova 7P",
     0x223A: "SteelSeries Arctis Nova 7 Diablo",
-    0x2258: "SteelSeries Arctis Nova 5",
+    0x2258: "SteelSeries Arctis Nova 7X",
+    0x2232: "SteelSeries Arctis Nova 5",
+    0x2253: "SteelSeries Arctis Nova 5X",
+    0x2264: "SteelSeries Arctis Nova 5P",
     0x12AD: "SteelSeries Arctis 7 (2019)",
     0x12C2: "SteelSeries Arctis 9",
     0x12B3: "SteelSeries Arctis 1 Wireless",
 }
+
+STEELSERIES_NOVA5_PIDS: set[int] = {0x2232, 0x2253, 0x2264}
 
 # HyperX NGENUITY Universal (50 02 -> 51 02 PP ST)
 HYPERX_UNIVERSAL: dict[int, tuple[str, DeviceKind]] = {
@@ -56,6 +61,28 @@ HYPERX_UNIVERSAL: dict[int, tuple[str, DeviceKind]] = {
     0x05B7: ("HyperX Cloud III Wireless", DeviceKind.HEADSET),
     0x06BE: ("HyperX Cloud III S Wireless", DeviceKind.HEADSET),
 }
+
+
+def parse_steelseries_headset_reply(raw: bytes, is_nova5: bool = False) -> tuple[bool, int | None, bool]:
+    """Parse SteelSeries Arctis 0xB0 status reply -> (online, percent, charging)."""
+    if not raw or len(raw) < 4:
+        return False, None, False
+    d = raw[1:] if (raw[0] == 0x00 and len(raw) >= 5 and raw[1] == 0xB0) else raw
+    if d[0] != 0xB0:
+        return False, None, False
+    if is_nova5:
+        if len(d) < 5:
+            return False, None, False
+        if d[1] == 0x02:  # HEADSET_OFFLINE
+            return False, None, False
+        pct = d[3] if 0 <= d[3] <= 100 else None
+        charging = d[4] == 0x01
+        return True, pct, charging
+    if len(d) >= 4 and 1 <= d[2] <= 4:
+        return True, d[2] * 25, d[3] == 1
+    if len(d) >= 4 and 5 <= d[2] <= 100:
+        return True, d[2], d[3] == 1
+    return False, None, False
 
 
 def parse_steelseries_aerox(raw: bytes, gen2: bool = False) -> tuple[int | None, bool, bool]:
@@ -169,46 +196,86 @@ class GamingBrandsProvider:
                     handle.close()
 
             elif info.product_id in STEELSERIES_HEADSETS:
-                dev_id = f"ss-hs-{info.pid_hex.lower()}"
-                if dev_id in seen_ids or (info.usage_page < 0xFF00 and info.interface_number != 3):
+                continue
+
+        # Poll SteelSeries headsets grouped by PID so IF3 (0xFFC0:0x0001) is tried before IF5 (0xFF00)
+        headset_groups: dict[int, list[HidDeviceInfo]] = {}
+        for info in entries:
+            if info.product_id in STEELSERIES_HEADSETS:
+                if info.usage_page < 0xFF00 and info.interface_number != 3:
                     continue
-                seen_ids.add(dev_id)
-                name = STEELSERIES_HEADSETS[info.product_id]
+                headset_groups.setdefault(info.product_id, []).append(info)
+
+        for pid, candidates in headset_groups.items():
+            dev_id = f"ss-hs-{pid:04x}"
+            if dev_id in seen_ids:
+                continue
+            seen_ids.add(dev_id)
+            name = STEELSERIES_HEADSETS[pid]
+            is_nova5 = pid in STEELSERIES_NOVA5_PIDS
+
+            # Prefer interface 3 (0xFFC0:0x0001), then other 0xFFC0, then 0xFF00
+            candidates.sort(
+                key=lambda e: (
+                    0 if e.interface_number == 3 else 1,
+                    0 if e.usage_page == 0xFFC0 else 1,
+                )
+            )
+            primary = candidates[0]
+            reading: DeviceReading | None = None
+
+            for info in candidates:
                 try:
                     handle = backend.open_path(info.path)
                 except Exception:
                     continue
                 try:
                     buf = bytearray(65)
-                    buf[1], buf[2] = 0x00, 0xB0  # Arctis Nova battery query
+                    buf[0] = 0x00
+                    buf[1] = 0xB0  # Arctis Nova status/battery query
                     handle.write(bytes(buf))
-                    raw = handle.read(65, timeout_ms=280)
-                    pct, charging = None, False
-                    if raw and len(raw) >= 4:
-                        d = raw[1:] if raw[0] == 0x00 else raw
-                        if d[0] == 0xB0 and 1 <= d[2] <= 4:
-                            pct = d[2] * 25
-                            charging = d[3] == 1 if len(d) > 3 else False
-                    readings.append(
-                        DeviceReading(
+                    raw = handle.read(128, timeout_ms=280)
+                    online, pct, charging = parse_steelseries_headset_reply(raw, is_nova5=is_nova5)
+                    if online and pct is not None:
+                        reading = DeviceReading(
                             device_id=dev_id,
                             name=name,
                             brand="SteelSeries",
                             kind=DeviceKind.HEADSET,
                             connection=ConnectionMode.WIRELESS_24G,
-                            status=DeviceStatus.CHARGING if charging else (DeviceStatus.ONLINE if pct is not None else DeviceStatus.ASLEEP),
+                            status=DeviceStatus.CHARGING if charging else DeviceStatus.ONLINE,
                             battery_percent=pct,
                             charging=charging,
                             vid=info.vid_hex,
                             pid=info.pid_hex,
                             protocol="SteelSeries Arctis HID",
-                            detail="Connected via 2.4GHz" if pct is not None else "Headset off or asleep",
+                            detail="Charging" if charging else "Connected via 2.4GHz",
                         )
-                    )
+                        break
+                    if raw and (raw[0] == 0xB0 or (len(raw) > 1 and raw[1] == 0xB0)):
+                        # Valid 0xB0 reply saying headset is offline/asleep — no need to try other interfaces
+                        break
                 except Exception:
                     continue
                 finally:
                     handle.close()
+
+            if reading is None:
+                reading = DeviceReading(
+                    device_id=dev_id,
+                    name=name,
+                    brand="SteelSeries",
+                    kind=DeviceKind.HEADSET,
+                    connection=ConnectionMode.WIRELESS_24G,
+                    status=DeviceStatus.ASLEEP,
+                    battery_percent=None,
+                    charging=False,
+                    vid=primary.vid_hex,
+                    pid=primary.pid_hex,
+                    protocol="SteelSeries Arctis HID",
+                    detail="Headset off or asleep",
+                )
+            readings.append(reading)
         return readings
 
     def _poll_asus(self, backend: HidBackend) -> list[DeviceReading]:
