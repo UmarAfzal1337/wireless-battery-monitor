@@ -62,7 +62,7 @@ def short_device_label(reading: DeviceReading, all_readings: list[DeviceReading]
 
     # Disambiguate when multiple devices share the same kind
     name = reading.name.strip()
-    for prefix in ("Glorious ", "Attack Shark ", "RAWM ", "Logitech ", "Razer ", "Corsair ", "SteelSeries ", "HyperX "):
+    for prefix in ("Glorious ", "Attack Shark ", "RAWM ", "EWEADN ", "Logitech ", "Razer ", "Corsair ", "SteelSeries ", "HyperX "):
         if name.lower().startswith(prefix.lower()):
             name = name[len(prefix) :].strip()
             break

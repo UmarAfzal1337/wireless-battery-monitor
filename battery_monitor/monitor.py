@@ -29,6 +29,7 @@ from .protocols import (
     BluetoothBatteryProvider,
     ChineseOemProvider,
     ControllersProvider,
+    EweadnProvider,
     GamingBrandsProvider,
     GloriousMouseProvider,
     LogitechHidppProvider,
@@ -41,7 +42,7 @@ MAX_HISTORY_POINTS = 240
 KNOWN_VENDOR_HINTS: dict[int, str] = {
     0x258A: "Sinowealth / Glorious / VGN",
     0x3151: "Rongyuan / Attack Shark / Akko",
-    0x0C45: "SONiX / Attack Shark / AJAZZ / AULA",
+    0x0C45: "SONiX / Attack Shark / AJAZZ / AULA / EWEADN",
     0x05AC: "Apple / Shared SONiX",
     0x1D57: "Xenta / Attack Shark / Delux / Inphic",
     0x1915: "Nordic / RAWM / SADES",
@@ -69,6 +70,12 @@ KNOWN_VENDOR_HINTS: dict[int, str] = {
     0x25A7: "Areson / Redragon",
     0x391D: "VGN / Rongyuan",
     0x342D: "Akko / MonsGeek",
+    0x372E: "BY Tech / EWEADN / RK / MACHENIKE",
+    0x04F3: "EWEADN X23 Pro",
+    0x089D: "EWEADN H2 (Wireless)",
+    0x088D: "EWEADN H2 (Wired)",
+    0x374A: "Valkyrie (BeiYing)",
+    0xA8A5: "AJAZZ / EWEADN E9",
 }
 
 
@@ -109,6 +116,7 @@ class BatteryMonitorService:
         self._razer = RazerPeripheralProvider()
         self._chinese_oem = ChineseOemProvider()
         self._rawm = RawmMouseProvider()
+        self._eweadn = EweadnProvider()
         self._gaming_brands = GamingBrandsProvider()
         self._controllers = ControllersProvider()
         self._bluetooth = BluetoothBatteryProvider()
@@ -283,6 +291,7 @@ class BatteryMonitorService:
             ("Razer", lambda: self._razer.poll(self.backend)),
             ("Chinese & OEM Wireless", lambda: self._chinese_oem.poll(self.backend)),
             ("RAWM", lambda: self._rawm.poll(self.backend)),
+            ("EWEADN / BeiYing", lambda: self._eweadn.poll(self.backend)),
             ("SteelSeries / ASUS / HyperX", lambda: self._gaming_brands.poll(self.backend)),
             ("Controllers", lambda: self._controllers.poll(self.backend)),
         ):

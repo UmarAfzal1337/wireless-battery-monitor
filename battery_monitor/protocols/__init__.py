@@ -4,6 +4,7 @@ from .attack_shark_x85 import AttackSharkX85Provider
 from .bluetooth import BluetoothBatteryProvider
 from .chinese_oem import ChineseOemProvider
 from .controllers import ControllersProvider
+from .eweadn import EweadnProvider
 from .gaming_brands import GamingBrandsProvider
 from .glorious import GloriousMouseProvider
 from .logitech import LogitechHidppProvider
@@ -17,6 +18,7 @@ __all__ = [
     "RazerPeripheralProvider",
     "ChineseOemProvider",
     "RawmMouseProvider",
+    "EweadnProvider",
     "GamingBrandsProvider",
     "ControllersProvider",
     "BluetoothBatteryProvider",

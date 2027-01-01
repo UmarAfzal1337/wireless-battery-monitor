@@ -457,6 +457,12 @@ class AttackSharkX85Provider:
             entries = backend.enumerate(spec.vid, spec.pid)
             if not entries:
                 continue
+            if spec.vid == 0x0C45 and spec.pid == 0xFEFE:
+                from .eweadn import is_eweadn_sonix_product
+
+                entries = [e for e in entries if not is_eweadn_sonix_product(e.product_string)]
+                if not entries:
+                    continue
 
             matching = [
                 e

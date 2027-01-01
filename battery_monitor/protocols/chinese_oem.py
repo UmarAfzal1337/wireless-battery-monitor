@@ -74,7 +74,7 @@ COMPX_OUT_MICE: dict[tuple[int, int], tuple[str, str, str, bool]] = {
     (0x3554, 0xF510): ("lamzu-atlantis", "LAMZU", "LAMZU Atlantis / Thorn", True),
     (0x3554, 0xF50F): ("lamzu-atlantis", "LAMZU", "LAMZU Atlantis / Thorn", False),
     (0x3554, 0xF517): ("scyrox-v8s", "Scyrox", "Scyrox V8 / V8S", True),
-    (0x3554, 0xF515): ("scyrox-v8s", "Scyrox", "Scyrox V8 / V8S", False),
+    (0x3554, 0xF515): ("scyrox-v8s", "Scyrox", "Scyrox V8 / EWEADN Z7", False),
     (0x3554, 0xF527): ("zaopin-z2", "Zaopin", "Zaopin Z2 / 8K Mouse", True),
     (0x3554, 0xF524): ("zaopin-mouse", "Zaopin", "Zaopin Wireless Mouse", True),
     (0x3554, 0xF5D5): ("kysona-redragon", "Kysona", "Kysona / Redragon Wireless Mouse", True),
