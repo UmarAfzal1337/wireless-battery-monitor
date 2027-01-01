@@ -105,7 +105,12 @@ class TestAttackSharkX85Protocol(unittest.TestCase):
         self.assertEqual(len(req), 65)
         self.assertEqual(req[0], 0x00)
         self.assertEqual(req[1], 0xF7)
-        self.assertTrue(all(b == 0 for b in req[2:]))
+        self.assertEqual(req[8], 0x08)  # Bit7 checksum: 255 - 0xF7 = 0x08
+        self.assertTrue(all(b == 0 for b in req[2:8]))
+        self.assertTrue(all(b == 0 for b in req[9:]))
+
+        req_plain = build_rongyuan_status_request(bit7_checksum=False)
+        self.assertEqual(req_plain[8], 0x00)
 
     def test_rongyuan_parse_online_asleep_and_empty(self) -> None:
         online = parse_rongyuan_status_reply(_make_rongyuan_reply(kb_batt=88, kb_offline=0))
@@ -125,6 +130,32 @@ class TestAttackSharkX85Protocol(unittest.TestCase):
 
         zeros = parse_rongyuan_status_reply(b"\x00" * 65)
         self.assertFalse(zeros.valid)
+
+    def test_provider_rongyuan_4011_dongle_online(self) -> None:
+        dongle = HidDeviceInfo(
+            vendor_id=RONGYUAN_VID,
+            product_id=0x4011,
+            path=b"x85-4011-dongle",
+            interface_number=2,
+            usage_page=RONGYUAN_USAGE_PAGE,
+            usage=RONGYUAN_USAGE,
+            manufacturer_string="ROYUAN",
+            product_string="2.4G Wireless Keyboard",
+        )
+        handle = FakeHandle(feature_replies=[_make_rongyuan_reply(kb_batt=85, kb_offline=0)])
+        backend = FakeBackend([dongle], {b"x85-4011-dongle": handle})
+        provider = AttackSharkX85Provider(sleep_fn=lambda _: None)
+
+        readings = provider.poll(backend)
+        self.assertEqual(len(readings), 1)
+        r = readings[0]
+        self.assertEqual(r.name, "Attack Shark X85 Pro")
+        self.assertEqual(r.vid, "3151")
+        self.assertEqual(r.pid, "4011")
+        self.assertEqual(r.battery_percent, 85)
+        self.assertEqual(r.connection, ConnectionMode.WIRELESS_24G)
+        self.assertEqual(r.status, DeviceStatus.ONLINE)
+        self.assertEqual(handle.sent_features[0][8], 0x08)
 
     def test_provider_rongyuan_24g_online(self) -> None:
         dongle = HidDeviceInfo(

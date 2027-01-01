@@ -27,7 +27,7 @@ from typing import Callable
 from ..hid_backend import HidBackend, HidDeviceInfo
 from ..models import ConnectionMode, DeviceKind, DeviceReading, DeviceStatus
 
-# --- Rongyuan (Attack Shark X85 Pro) ---
+# --- Rongyuan (Attack Shark X85 Pro & siblings) ---
 RONGYUAN_VID = 0x3151
 X85_PRO_DONGLE_PID = 0x5006
 X85_PRO_CABLE_PID = 0x5002
@@ -36,12 +36,58 @@ RONGYUAN_STATUS_CMD = 0xF7
 RONGYUAN_USAGE_PAGE = 0xFFFF
 RONGYUAN_USAGE = 0x0002
 
-# Additional Rongyuan Attack Shark keyboard dongle PIDs (e.g. X82 PRO HE = 0x5026)
+# Known Rongyuan 2.4GHz wireless receiver PIDs (including 3151:4011 & 3151:5006 used by Attack Shark X85 Pro)
 RONGYUAN_KB_DONGLE_NAMES: dict[int, str] = {
+    0x4011: "Attack Shark X85 Pro",
+    0x4014: "Attack Shark X85 Pro",
+    0x4017: "Attack Shark Keyboard",
+    0x4021: "Attack Shark Keyboard",
+    0x4027: "Attack Shark Keyboard",
+    0x4038: "Attack Shark Keyboard",
     0x5006: "Attack Shark X85 Pro",
     0x5007: "Attack Shark X85 Pro",
     0x5008: "Attack Shark X85 Pro",
+    0x5020: "Attack Shark Keyboard",
     0x5026: "Attack Shark X82 Pro HE",
+    0x502B: "Attack Shark Keyboard",
+    0x5031: "Attack Shark Keyboard",
+    0x5037: "Attack Shark Keyboard",
+    0x5038: "Attack Shark Keyboard",
+    0x503D: "Attack Shark Keyboard",
+    0x503F: "Attack Shark Keyboard",
+    0x5040: "Attack Shark Keyboard",
+    0x5042: "Attack Shark Keyboard",
+    0x5045: "Attack Shark Keyboard",
+    0x504B: "Attack Shark Keyboard",
+    0x504E: "Attack Shark Keyboard",
+    0x5050: "Attack Shark Keyboard",
+    0x5052: "Attack Shark Keyboard",
+    0x5055: "Attack Shark Keyboard",
+    0x505A: "Attack Shark Keyboard",
+}
+
+# Known Rongyuan wired USB-C keyboard PIDs
+RONGYUAN_KB_CABLE_PIDS: set[int] = {
+    0x4002,
+    0x4003,
+    0x4010,
+    0x4015,
+    0x4016,
+    0x4018,
+    0x5002,
+}
+
+# Known Rongyuan mouse-only receiver/cable PIDs (excluded from keyboard auto-detection)
+RONGYUAN_MOUSE_ONLY_PIDS: set[int] = {
+    0x400B,
+    0x4026,
+    0x402A,
+    0x402D,
+    0x5032,
+    0x5035,
+    0x503A,
+    0x5043,
+    0x5058,
 }
 
 # --- SONiX 2.4GHz Dongle Revision ---
@@ -75,11 +121,19 @@ SONIX_DONGLES: tuple[SonixDongleSpec, ...] = (
 # ---------------- Rongyuan Protocol Helpers ----------------
 
 
-def build_rongyuan_status_request(length: int = RONGYUAN_REPORT_LENGTH) -> bytes:
-    """Build the 65-byte read-only Rongyuan 0xF7 dongle status feature report."""
+def build_rongyuan_status_request(length: int = RONGYUAN_REPORT_LENGTH, bit7_checksum: bool = True) -> bytes:
+    """Build the 65-byte read-only Rongyuan 0xF7 dongle status feature report.
+
+    Rongyuan 2.4GHz receivers (such as 3151:4011 and 3151:5006) use Bit7 framing:
+      payload[0] = 0xF7
+      payload[7] = (255 - sum(payload[0..6])) & 0xFF = 0x08
+    With leading Report ID 0x00, payload[0] is buf[1] and payload[7] is buf[8].
+    """
     buf = bytearray(length)
     buf[0] = 0x00
     buf[1] = RONGYUAN_STATUS_CMD
+    if bit7_checksum and length >= 9:
+        buf[8] = (255 - (sum(buf[1:8]) & 0xFF)) & 0xFF
     return bytes(buf)
 
 
@@ -104,7 +158,7 @@ class ParsedRongyuanReply:
 
 def parse_rongyuan_status_reply(raw: bytes) -> ParsedRongyuanReply:
     """Parse Rongyuan 0xF7 GetFeature reply:
-    [0x00, canRead, kbBattery, mouseBattery, kbOffline, mouseOffline, canSend, ...]
+    [0x00, canRead, kbBattery, mouseBattery, kbOffline, mouseOffline, canSend, deviceTypes, ...]
     """
     data = normalize_rongyuan_reply(raw)
     raw_hex = " ".join(f"{b:02X}" for b in data[:10])
@@ -112,7 +166,8 @@ def parse_rongyuan_status_reply(raw: bytes) -> ParsedRongyuanReply:
         return ParsedRongyuanReply(valid=False, raw_hex=raw_hex)
 
     # All-zero payload means the receiver hasn't populated the status reply yet
-    if (data[2] | data[3] | data[4] | data[5] | data[6]) == 0:
+    extra = data[7] if len(data) > 7 else 0
+    if (data[1] | data[2] | data[3] | data[4] | data[5] | data[6] | extra) == 0:
         return ParsedRongyuanReply(valid=False, raw_hex=raw_hex)
 
     kb_online = data[4] == 0
@@ -215,14 +270,26 @@ class AttackSharkX85Provider:
         if not entries:
             return []
 
+        by_pid: dict[int, list[HidDeviceInfo]] = {}
+        for entry in entries:
+            by_pid.setdefault(entry.product_id, []).append(entry)
+
         dongle_entries: dict[int, list[HidDeviceInfo]] = {}
         cable_entries: list[HidDeviceInfo] = []
 
-        for entry in entries:
-            if entry.product_id == X85_PRO_CABLE_PID:
-                cable_entries.append(entry)
-            elif entry.product_id in RONGYUAN_KB_DONGLE_NAMES:
-                dongle_entries.setdefault(entry.product_id, []).append(entry)
+        for pid, group in by_pid.items():
+            if pid in RONGYUAN_MOUSE_ONLY_PIDS:
+                continue
+            product_lower = " ".join(e.product_string.lower() for e in group)
+            has_config_iface = any(
+                (e.usage_page == RONGYUAN_USAGE_PAGE and e.usage == RONGYUAN_USAGE) or e.interface_number == 2
+                for e in group
+            )
+
+            if pid in RONGYUAN_KB_DONGLE_NAMES or (has_config_iface and "2.4g" in product_lower and "mouse" not in product_lower):
+                dongle_entries[pid] = group
+            elif pid in RONGYUAN_KB_CABLE_PIDS or (has_config_iface and "keyboard" in product_lower and "2.4g" not in product_lower):
+                cable_entries.extend(group)
 
         readings: list[DeviceReading] = []
         has_x85_dongle_online = False
@@ -239,11 +306,12 @@ class AttackSharkX85Provider:
                 candidates = [e for e in group if e.interface_number == 2] or group
 
             name = RONGYUAN_KB_DONGLE_NAMES.get(pid, "Attack Shark X85 Pro")
-            device_id = "attack-shark-x85-pro" if pid in (0x5006, 0x5007, 0x5008) else f"attack-shark-{pid:04x}"
+            is_x85_pid = pid in (0x4011, 0x4014, 0x5006, 0x5007, 0x5008) or name == "Attack Shark X85 Pro"
+            device_id = "attack-shark-x85-pro" if is_x85_pid else f"attack-shark-{pid:04x}"
             reading = self._query_rongyuan_dongle(backend, device_id, name, candidates)
 
             # If USB-C cable is ALSO plugged in while dongle shows offline, report USB-C charging instead
-            if pid == X85_PRO_DONGLE_PID and cable_entries and reading.status in (DeviceStatus.ASLEEP, DeviceStatus.OFFLINE):
+            if is_x85_pid and cable_entries and reading.status in (DeviceStatus.ASLEEP, DeviceStatus.OFFLINE):
                 cable = cable_entries[0]
                 reading = DeviceReading(
                     device_id=device_id,
@@ -256,10 +324,10 @@ class AttackSharkX85Provider:
                     charging=True,
                     vid=cable.vid_hex,
                     pid=cable.pid_hex,
-                    protocol="Rongyuan USB-C (3151:5002)",
+                    protocol=f"Rongyuan USB-C ({cable.vid_pid})",
                     detail="Connected via USB-C cable (charging; unplug or switch to 2.4GHz for live %)",
                 )
-            elif pid == X85_PRO_DONGLE_PID:
+            elif is_x85_pid:
                 has_x85_dongle_online = True
                 if cable_entries:
                     reading.charging = True
@@ -284,7 +352,7 @@ class AttackSharkX85Provider:
                     charging=True,
                     vid=cable.vid_hex,
                     pid=cable.pid_hex,
-                    protocol="Rongyuan USB-C (3151:5002)",
+                    protocol=f"Rongyuan USB-C ({cable.vid_pid})",
                     detail="Connected via USB-C cable (charging; switch to 2.4GHz or BT for wireless %)",
                 )
             )
@@ -310,13 +378,13 @@ class AttackSharkX85Provider:
                 continue
 
             try:
-                req = build_rongyuan_status_request()
                 parsed = ParsedRongyuanReply(valid=False)
                 for attempt in range(3):
                     if attempt > 0:
                         self._sleep(0.1)
+                    req = build_rongyuan_status_request(bit7_checksum=(attempt < 2))
                     handle.send_feature_report(req)
-                    self._sleep(0.02)
+                    self._sleep(0.025)
                     raw = handle.get_feature_report(0x00, RONGYUAN_REPORT_LENGTH)
                     parsed = parse_rongyuan_status_reply(raw)
                     if parsed.raw_hex:
