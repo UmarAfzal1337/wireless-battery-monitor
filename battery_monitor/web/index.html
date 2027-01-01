@@ -604,8 +604,34 @@
       <input type="checkbox" id="btEnabled" checked style="width:20px; height:20px; accent-color:#38bdf8;" />
     </div>
 
-    <div style="margin-top:20px;">
+    <div class="toggle-row">
+      <div>
+        <span>Windows Taskbar Battery Text</span>
+        <small>Display compact battery text directly beside the Windows clock &amp; date (drag left/right to position)</small>
+      </div>
+      <input type="checkbox" id="taskbarEnabled" checked style="width:20px; height:20px; accent-color:#38bdf8;" />
+    </div>
+
+    <div class="form-grid" style="margin-top:14px;">
+      <div class="field">
+        <label for="taskbarLayout">Taskbar Text Style</label>
+        <select id="taskbarLayout" style="width:100%; background:var(--bg); border:1px solid var(--border-hi); color:var(--text); padding:10px 12px; border-radius:10px; font-size:0.9rem;">
+          <option value="stacked">Stacked 2-line (like Clock &amp; Date)</option>
+          <option value="inline">Single Line (Mouse 74% · KB 85%)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="taskbarColorMode">Taskbar Text Color</label>
+        <select id="taskbarColorMode" style="width:100%; background:var(--bg); border:1px solid var(--border-hi); color:var(--text); padding:10px 12px; border-radius:10px; font-size:0.9rem;">
+          <option value="colored">Battery Level Colors (Green / Amber / Red / Blue)</option>
+          <option value="monochrome">Monochrome (Matches Windows Clock)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
       <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+      <button class="btn" id="resetTaskbarPosBtn">Reset Taskbar Position</button>
     </div>
   </section>
 </div>
@@ -738,13 +764,16 @@
     }
 
     // Update settings inputs when not actively focused
-    if (snap.config && document.activeElement.tagName !== 'INPUT') {
+    if (snap.config && !['INPUT', 'SELECT'].includes(document.activeElement.tagName)) {
       document.getElementById('pollInterval').value = snap.config.poll_interval_sec;
       document.getElementById('lowThreshold').value = snap.config.low_battery_threshold;
       document.getElementById('critThreshold').value = snap.config.critical_battery_threshold;
       document.getElementById('cooldownMin').value = snap.config.notify_cooldown_min;
       document.getElementById('notifEnabled').checked = !!snap.config.notifications_enabled;
       document.getElementById('btEnabled').checked = !!snap.config.enable_bluetooth;
+      document.getElementById('taskbarEnabled').checked = snap.config.taskbar_enabled !== false;
+      document.getElementById('taskbarLayout').value = snap.config.taskbar_layout || 'stacked';
+      document.getElementById('taskbarColorMode').value = snap.config.taskbar_color_mode || 'colored';
     }
 
     const grid = document.getElementById('deviceGrid');
@@ -885,6 +914,9 @@
       notify_cooldown_min: Number(document.getElementById('cooldownMin').value),
       notifications_enabled: document.getElementById('notifEnabled').checked,
       enable_bluetooth: document.getElementById('btEnabled').checked,
+      taskbar_enabled: document.getElementById('taskbarEnabled').checked,
+      taskbar_layout: document.getElementById('taskbarLayout').value,
+      taskbar_color_mode: document.getElementById('taskbarColorMode').value,
     };
     try {
       const res = await fetch('/api/config', {
@@ -899,9 +931,21 @@
     }
   }
 
+  async function resetTaskbarPosition() {
+    try {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskbar_x_offset: 0 }),
+      });
+      if (res.ok) showToast('Taskbar position reset');
+    } catch {}
+  }
+
   document.getElementById('refreshBtn').addEventListener('click', refreshNow);
   document.getElementById('runScanBtn').addEventListener('click', runHidScan);
   document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+  document.getElementById('resetTaskbarPosBtn').addEventListener('click', resetTaskbarPosition);
 
   // Initial fetch + SSE live stream
   fetch('/api/status').then(r => r.json()).then(renderSnapshot).catch(() => {});

@@ -89,6 +89,10 @@ class AppConfig:
     notify_cooldown_min: int = 20
     enable_bluetooth: bool = True
     port: int = 47821
+    taskbar_enabled: bool = True
+    taskbar_layout: str = "stacked"  # "stacked" (2-line like date/time) or "inline" (1-line)
+    taskbar_color_mode: str = "colored"  # "colored" or "monochrome"
+    taskbar_x_offset: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -96,6 +100,12 @@ class AppConfig:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AppConfig:
         defaults = cls()
+        layout = str(data.get("taskbar_layout", defaults.taskbar_layout))
+        if layout not in ("stacked", "inline"):
+            layout = defaults.taskbar_layout
+        color_mode = str(data.get("taskbar_color_mode", defaults.taskbar_color_mode))
+        if color_mode not in ("colored", "monochrome"):
+            color_mode = defaults.taskbar_color_mode
         return cls(
             poll_interval_sec=max(3, min(300, int(data.get("poll_interval_sec", defaults.poll_interval_sec)))),
             low_battery_threshold=max(5, min(50, int(data.get("low_battery_threshold", defaults.low_battery_threshold)))),
@@ -104,4 +114,8 @@ class AppConfig:
             notify_cooldown_min=max(1, min(180, int(data.get("notify_cooldown_min", defaults.notify_cooldown_min)))),
             enable_bluetooth=bool(data.get("enable_bluetooth", defaults.enable_bluetooth)),
             port=max(1024, min(65535, int(data.get("port", defaults.port)))),
+            taskbar_enabled=bool(data.get("taskbar_enabled", defaults.taskbar_enabled)),
+            taskbar_layout=layout,
+            taskbar_color_mode=color_mode,
+            taskbar_x_offset=max(-2000, min(2000, int(data.get("taskbar_x_offset", defaults.taskbar_x_offset)))),
         )

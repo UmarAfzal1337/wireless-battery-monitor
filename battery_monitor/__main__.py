@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import platform
 import signal
 import sys
 import time
@@ -27,7 +28,11 @@ def _print_cli_table(service: BatteryMonitorService) -> None:
     print(f"{'Device':<28} {'Battery':<10} {'Status':<12} {'Link':<10} {'Details'}")
     print("-" * 78)
     for r in readings:
-        pct = f"{r.battery_percent}%" if r.battery_percent is not None else (f"~{r.last_known_percent}%" if r.last_known_percent is not None else "--")
+        pct = (
+            f"{r.battery_percent}%"
+            if r.battery_percent is not None
+            else (f"~{r.last_known_percent}%" if r.last_known_percent is not None else "--")
+        )
         status = "Charging" if r.charging else r.status.value.title()
         print(f"{r.name:<28} {pct:<10} {status:<12} {r.connection.value:<10} {r.detail}")
     print("-" * 78)
@@ -59,6 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--watch", action="store_true", help="Continuously refresh in --cli mode")
     parser.add_argument("--scan", action="store_true", help="Scan and list all connected USB HID devices (VID:PID & interfaces)")
     parser.add_argument("--no-tray", action="store_true", help="Run local dashboard server without system tray icon")
+    parser.add_argument("--no-taskbar", action="store_true", help="Disable the Windows taskbar battery text overlay")
     parser.add_argument("--open", dest="open_browser", action="store_true", help="Open the dashboard automatically on startup")
     parser.add_argument("--port", type=int, default=None, help="Local dashboard port (default: 47821)")
     parser.add_argument("--interval", type=int, default=None, help="Polling interval in seconds (default: 15)")
@@ -89,17 +95,21 @@ def main(argv: list[str] | None = None) -> int:
 
     service.start()
     tray_ref: list[object] = []
+    taskbar_ref: list[object] = []
     shutting_down = {"flag": False}
 
     def _shutdown(*_args) -> None:
         if shutting_down["flag"]:
             return
         shutting_down["flag"] = True
+        if taskbar_ref:
+            try:
+                taskbar_ref[0].stop()  # type: ignore[attr-defined]
+            except Exception:
+                pass
         if tray_ref:
             try:
-                icon = getattr(tray_ref[0], "_icon", None)
-                if icon is not None:
-                    icon.stop()
+                tray_ref[0].stop()  # type: ignore[attr-defined]
             except Exception:
                 pass
         server.stop()
@@ -116,7 +126,31 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, lambda *_: (_shutdown(), sys.exit(0)))
 
-    if not args.no_tray:
+    use_windows_taskbar = platform.system() == "Windows" and not args.no_taskbar
+
+    if use_windows_taskbar:
+        # Run system tray in background thread and keep tkinter taskbar overlay on the main thread
+        if not args.no_tray:
+            try:
+                from .tray import TrayController
+
+                tray = TrayController(service, url, on_quit=_shutdown)
+                tray_ref.append(tray)
+                tray.run_detached()
+            except Exception as exc:
+                print(f"System tray unavailable ({exc}); continuing with taskbar overlay")
+
+        try:
+            from .taskbar_widget import TaskbarOverlay
+
+            overlay = TaskbarOverlay(service, url, on_quit=_shutdown)
+            taskbar_ref.append(overlay)
+            overlay.run_blocking()
+            return 0
+        except Exception as exc:
+            print(f"Taskbar overlay unavailable ({exc}); falling back to tray/dashboard")
+
+    if not args.no_tray and not tray_ref:
         try:
             from .tray import TrayController
 

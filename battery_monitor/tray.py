@@ -109,8 +109,8 @@ class TrayController:
         self._icon = None
         self._stop_event = threading.Event()
 
-    def run_blocking(self) -> None:
-        """Start the tray icon event loop on the calling thread (required by macOS/Windows)."""
+    def _create_icon(self):
+        import platform
         import pystray
 
         def _open_dashboard(icon, item):
@@ -118,6 +118,9 @@ class TrayController:
 
         def _refresh(icon, item):
             threading.Thread(target=self._monitor.trigger_refresh, daemon=True).start()
+
+        def _toggle_taskbar(icon, item):
+            self._monitor.save_config({"taskbar_enabled": not self._monitor.config.taskbar_enabled})
 
         def _quit(icon, item):
             self._stop_event.set()
@@ -145,6 +148,18 @@ class TrayController:
                     pystray.Menu.SEPARATOR,
                     pystray.MenuItem("Open Dashboard", _open_dashboard, default=True),
                     pystray.MenuItem("Refresh Now", _refresh),
+                ]
+            )
+            if platform.system() == "Windows":
+                items.append(
+                    pystray.MenuItem(
+                        "Show Taskbar Battery Text",
+                        _toggle_taskbar,
+                        checked=lambda _item: self._monitor.config.taskbar_enabled,
+                    )
+                )
+            items.extend(
+                [
                     pystray.Menu.SEPARATOR,
                     pystray.MenuItem("Quit", _quit),
                 ]
@@ -158,10 +173,27 @@ class TrayController:
             tooltip,
             menu=_build_menu(),
         )
-
         updater = threading.Thread(target=self._sync_loop, args=(_build_menu,), daemon=True)
         updater.start()
-        self._icon.run()
+        return self._icon
+
+    def run_blocking(self) -> None:
+        """Start the tray icon event loop on the calling thread."""
+        icon = self._create_icon()
+        icon.run()
+
+    def run_detached(self) -> None:
+        """Start the tray icon in its own background thread (used alongside Windows taskbar overlay)."""
+        icon = self._create_icon()
+        icon.run_detached()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._icon is not None:
+            try:
+                self._icon.stop()
+            except Exception:
+                pass
 
     def _sync_loop(self, build_menu_fn) -> None:
         sub = self._monitor.subscribe()
