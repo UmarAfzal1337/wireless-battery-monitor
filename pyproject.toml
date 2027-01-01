@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wireless-battery-monitor"
+version = "1.0.0"
+description = "Local battery & status monitor for Glorious Model D Wireless, Attack Shark X85 Pro, and Bluetooth peripherals"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "hidapi>=0.14.0",
+    "pystray>=0.19.5",
+    "Pillow>=10.0.0",
+]
+
+[project.scripts]
+wireless-battery-monitor = "battery_monitor.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["battery_monitor*"]
+
+[tool.setuptools.package-data]
+battery_monitor = ["web/*.html"]

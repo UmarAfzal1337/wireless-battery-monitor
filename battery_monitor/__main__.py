@@ -1,0 +1,125 @@
+"""CLI & Desktop entry point for Wireless Battery Monitor."""
+
+from __future__ import annotations
+
+import argparse
+import signal
+import sys
+import time
+import webbrowser
+
+from . import __version__
+from .monitor import BatteryMonitorService
+from .server import LocalDashboardServer
+
+
+def _print_cli_table(service: BatteryMonitorService) -> None:
+    readings = service.poll_once()
+    print(f"\nWireless Battery Monitor v{__version__} {'(DEMO)' if service.demo_mode else ''}")
+    print("-" * 78)
+    if not readings:
+        print("No supported wireless devices detected.")
+        if not service.backend.available:
+            print(f"HID status: {service.backend.error_message}")
+        print("Tip: run with --scan to inspect connected USB HID VID:PIDs, or --demo to test.")
+        return
+
+    print(f"{'Device':<28} {'Battery':<10} {'Status':<12} {'Link':<10} {'Details'}")
+    print("-" * 78)
+    for r in readings:
+        pct = f"{r.battery_percent}%" if r.battery_percent is not None else (f"~{r.last_known_percent}%" if r.last_known_percent is not None else "--")
+        status = "Charging" if r.charging else r.status.value.title()
+        print(f"{r.name:<28} {pct:<10} {status:<12} {r.connection.value:<10} {r.detail}")
+    print("-" * 78)
+
+
+def _print_hid_scan(service: BatteryMonitorService) -> None:
+    result = service.scan_hid_devices()
+    if not result["available"]:
+        print(f"Error: {result['error']}")
+        sys.exit(1)
+    devices = result["devices"]
+    print(f"\nDetected {len(devices)} USB HID device(s):")
+    print("-" * 82)
+    for d in devices:
+        tag = f"  <-- MATCH: {d['hint']}" if d["recognized"] else ""
+        print(f"{d['vid_pid']}  {d['product'] or '(unnamed)'} [{d['manufacturer'] or 'unknown'}]{tag}")
+        for iface in d["interfaces"]:
+            print(f"    IF {iface['interface_number']:>2}  usage_page={iface['usage_page']}  usage={iface['usage']}")
+    print("-" * 82)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="wireless-battery-monitor",
+        description="Local battery & status monitor for Glorious Model D Wireless, Attack Shark X85 Pro, and Bluetooth devices.",
+    )
+    parser.add_argument("--demo", action="store_true", help="Run with simulated Glorious Model D Wireless & Attack Shark X85 Pro telemetry")
+    parser.add_argument("--cli", action="store_true", help="Print device battery status in the terminal and exit (combine with --watch)")
+    parser.add_argument("--watch", action="store_true", help="Continuously refresh in --cli mode")
+    parser.add_argument("--scan", action="store_true", help="Scan and list all connected USB HID devices (VID:PID & interfaces)")
+    parser.add_argument("--no-tray", action="store_true", help="Run local dashboard server without system tray icon")
+    parser.add_argument("--open", dest="open_browser", action="store_true", help="Open the dashboard automatically on startup")
+    parser.add_argument("--port", type=int, default=None, help="Local dashboard port (default: 47821)")
+    parser.add_argument("--interval", type=int, default=None, help="Polling interval in seconds (default: 15)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    service = BatteryMonitorService(demo_mode=args.demo)
+    if args.interval is not None:
+        service.save_config({"poll_interval_sec": args.interval})
+    port = args.port if args.port is not None else service.config.port
+
+    if args.scan:
+        _print_hid_scan(service)
+        return 0
+
+    if args.cli:
+        try:
+            while True:
+                _print_cli_table(service)
+                if not args.watch:
+                    break
+                time.sleep(service.config.poll_interval_sec)
+        except KeyboardInterrupt:
+            pass
+        return 0
+
+    service.start()
+    server = LocalDashboardServer(service, port=port)
+    url = server.start()
+    print(f"Wireless Battery Monitor running locally at {url}")
+
+    if args.open_browser:
+        webbrowser.open(url)
+
+    def _shutdown(*_args) -> None:
+        server.stop()
+        service.stop()
+
+    signal.signal(signal.SIGINT, lambda *_: (_shutdown(), sys.exit(0)))
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, lambda *_: (_shutdown(), sys.exit(0)))
+
+    if not args.no_tray:
+        try:
+            from .tray import TrayController
+
+            tray = TrayController(service, url, on_quit=_shutdown)
+            tray.run_blocking()
+            return 0
+        except Exception as exc:
+            print(f"System tray unavailable ({exc}); keeping local dashboard running at {url}")
+
+    try:
+        while True:
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        _shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
