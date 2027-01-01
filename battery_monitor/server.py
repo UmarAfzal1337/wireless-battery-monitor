@@ -124,6 +124,7 @@ class LocalDashboardServer:
                             "short_name": "Battery Monitor",
                             "start_url": "/",
                             "display": "standalone",
+                            "display_override": ["window-controls-overlay", "standalone"],
                             "background_color": "#090d16",
                             "theme_color": "#090d16",
                             "icons": [{"src": "/favicon.ico", "sizes": "64x64 128x128 256x256", "type": "image/x-icon"}],

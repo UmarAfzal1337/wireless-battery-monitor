@@ -4,15 +4,18 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Wireless Battery Monitor</title>
+<meta name="theme-color" id="metaThemeColor" content="#090d16" />
 <link rel="icon" href="/favicon.ico" />
 <link rel="manifest" href="/manifest.json" />
 <style>
   :root, [data-theme="obsidian"] {
+    color-scheme: dark;
     --bg-gradient: radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.11), transparent 45%),
                    radial-gradient(circle at 85% 12%, rgba(167, 139, 250, 0.09), transparent 42%),
                    #090d16;
-    --surface: rgba(17, 24, 39, 0.84);
+    --surface: rgba(17, 24, 39, 0.82);
     --surface-2: rgba(22, 31, 51, 0.88);
+    --nav-bg: rgba(15, 23, 42, 0.72);
     --card-bg: linear-gradient(180deg, rgba(22, 31, 51, 0.86), rgba(15, 23, 42, 0.92));
     --border: rgba(148, 163, 184, 0.16);
     --border-hi: rgba(148, 163, 184, 0.32);
@@ -26,13 +29,17 @@
     --blue: #38bdf8;
     --tag-bg: rgba(15, 23, 42, 0.72);
     --input-bg: rgba(9, 13, 22, 0.82);
+    --scroll-thumb: rgba(148, 163, 184, 0.28);
+    --scroll-thumb-hover: rgba(56, 189, 248, 0.65);
     --radius: 16px;
   }
 
   [data-theme="arctic"] {
+    color-scheme: light;
     --bg-gradient: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
     --surface: rgba(255, 255, 255, 0.86);
     --surface-2: rgba(241, 245, 249, 0.92);
+    --nav-bg: rgba(255, 255, 255, 0.78);
     --card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.92));
     --border: rgba(15, 23, 42, 0.1);
     --border-hi: rgba(15, 23, 42, 0.22);
@@ -46,12 +53,16 @@
     --blue: #0284c7;
     --tag-bg: rgba(226, 232, 240, 0.7);
     --input-bg: rgba(255, 255, 255, 0.95);
+    --scroll-thumb: rgba(15, 23, 42, 0.22);
+    --scroll-thumb-hover: rgba(2, 132, 199, 0.55);
   }
 
   [data-theme="rain"] {
+    color-scheme: dark;
     --bg-gradient: linear-gradient(175deg, #0b132b 0%, #162447 52%, #1b1b3a 100%);
     --surface: rgba(13, 23, 48, 0.78);
     --surface-2: rgba(21, 35, 68, 0.82);
+    --nav-bg: rgba(11, 19, 43, 0.72);
     --card-bg: linear-gradient(180deg, rgba(22, 36, 71, 0.82), rgba(11, 19, 43, 0.88));
     --border: rgba(125, 211, 252, 0.2);
     --border-hi: rgba(125, 211, 252, 0.42);
@@ -65,12 +76,16 @@
     --blue: #38bdf8;
     --tag-bg: rgba(11, 19, 43, 0.75);
     --input-bg: rgba(11, 19, 43, 0.85);
+    --scroll-thumb: rgba(125, 211, 252, 0.28);
+    --scroll-thumb-hover: rgba(56, 189, 248, 0.68);
   }
 
   [data-theme="snowfall"] {
+    color-scheme: dark;
     --bg-gradient: linear-gradient(170deg, #0f1c30 0%, #1c3554 55%, #2b4c70 100%);
     --surface: rgba(19, 36, 61, 0.72);
     --surface-2: rgba(30, 54, 88, 0.76);
+    --nav-bg: rgba(15, 28, 48, 0.7);
     --card-bg: linear-gradient(180deg, rgba(30, 54, 88, 0.76), rgba(15, 28, 48, 0.85));
     --border: rgba(224, 242, 254, 0.24);
     --border-hi: rgba(224, 242, 254, 0.48);
@@ -84,12 +99,16 @@
     --blue: #7dd3fc;
     --tag-bg: rgba(15, 28, 48, 0.68);
     --input-bg: rgba(15, 28, 48, 0.82);
+    --scroll-thumb: rgba(186, 230, 253, 0.3);
+    --scroll-thumb-hover: rgba(125, 211, 252, 0.72);
   }
 
   [data-theme="sunset"] {
+    color-scheme: dark;
     --bg-gradient: linear-gradient(160deg, #1f1135 0%, #4c1d3d 48%, #7c2d12 100%);
     --surface: rgba(38, 17, 45, 0.76);
     --surface-2: rgba(63, 25, 56, 0.82);
+    --nav-bg: rgba(31, 17, 53, 0.72);
     --card-bg: linear-gradient(180deg, rgba(66, 26, 57, 0.82), rgba(34, 15, 39, 0.88));
     --border: rgba(251, 146, 60, 0.26);
     --border-hi: rgba(253, 186, 116, 0.5);
@@ -103,14 +122,18 @@
     --blue: #38bdf8;
     --tag-bg: rgba(31, 17, 53, 0.72);
     --input-bg: rgba(31, 17, 53, 0.85);
+    --scroll-thumb: rgba(253, 186, 116, 0.3);
+    --scroll-thumb-hover: rgba(249, 115, 22, 0.72);
   }
 
   [data-theme="aurora"] {
+    color-scheme: dark;
     --bg-gradient: radial-gradient(circle at 25% 15%, rgba(16, 185, 129, 0.22), transparent 50%),
                    radial-gradient(circle at 75% 20%, rgba(139, 92, 246, 0.22), transparent 50%),
                    linear-gradient(180deg, #040d19 0%, #091c2b 100%);
     --surface: rgba(6, 23, 38, 0.78);
     --surface-2: rgba(11, 34, 54, 0.82);
+    --nav-bg: rgba(4, 13, 25, 0.74);
     --card-bg: linear-gradient(180deg, rgba(11, 34, 54, 0.82), rgba(5, 18, 30, 0.9));
     --border: rgba(52, 211, 153, 0.24);
     --border-hi: rgba(167, 139, 250, 0.46);
@@ -124,13 +147,17 @@
     --blue: #38bdf8;
     --tag-bg: rgba(4, 13, 25, 0.72);
     --input-bg: rgba(4, 13, 25, 0.85);
+    --scroll-thumb: rgba(52, 211, 153, 0.3);
+    --scroll-thumb-hover: rgba(16, 185, 129, 0.72);
   }
 
   [data-theme="sakura"] {
+    color-scheme: dark;
     --bg-gradient: radial-gradient(circle at 80% 10%, rgba(244, 114, 182, 0.25), transparent 46%),
                    linear-gradient(165deg, #1b1026 0%, #31173b 52%, #4a1d47 100%);
     --surface: rgba(40, 18, 52, 0.78);
     --surface-2: rgba(62, 27, 74, 0.82);
+    --nav-bg: rgba(27, 16, 38, 0.74);
     --card-bg: linear-gradient(180deg, rgba(65, 29, 77, 0.82), rgba(32, 15, 43, 0.88));
     --border: rgba(249, 168, 212, 0.26);
     --border-hi: rgba(244, 114, 182, 0.55);
@@ -144,14 +171,18 @@
     --blue: #67e8f9;
     --tag-bg: rgba(27, 16, 38, 0.72);
     --input-bg: rgba(27, 16, 38, 0.85);
+    --scroll-thumb: rgba(249, 168, 212, 0.32);
+    --scroll-thumb-hover: rgba(244, 114, 182, 0.72);
   }
 
   [data-theme="cyberpunk"] {
+    color-scheme: dark;
     --bg-gradient: radial-gradient(circle at 12% 10%, rgba(236, 72, 153, 0.22), transparent 42%),
                    radial-gradient(circle at 88% 85%, rgba(6, 182, 212, 0.22), transparent 45%),
                    #090414;
     --surface: rgba(16, 8, 34, 0.84);
     --surface-2: rgba(26, 12, 52, 0.88);
+    --nav-bg: rgba(12, 5, 26, 0.78);
     --card-bg: linear-gradient(180deg, rgba(24, 12, 48, 0.88), rgba(11, 5, 24, 0.94));
     --border: rgba(34, 211, 238, 0.3);
     --border-hi: rgba(244, 63, 94, 0.62);
@@ -165,13 +196,17 @@
     --blue: #22d3ee;
     --tag-bg: rgba(9, 4, 20, 0.82);
     --input-bg: rgba(9, 4, 20, 0.9);
+    --scroll-thumb: rgba(34, 211, 238, 0.34);
+    --scroll-thumb-hover: rgba(236, 72, 153, 0.75);
   }
 
   [data-theme="shonen"] {
+    color-scheme: dark;
     --bg-gradient: radial-gradient(circle at 50% 100%, rgba(239, 68, 68, 0.25), transparent 55%),
                    linear-gradient(180deg, #12090a 0%, #240f12 60%, #3b1313 100%);
     --surface: rgba(30, 12, 14, 0.82);
     --surface-2: rgba(48, 18, 20, 0.86);
+    --nav-bg: rgba(20, 9, 11, 0.76);
     --card-bg: linear-gradient(180deg, rgba(48, 18, 20, 0.86), rgba(22, 9, 10, 0.92));
     --border: rgba(251, 146, 60, 0.28);
     --border-hi: rgba(239, 68, 68, 0.58);
@@ -185,12 +220,16 @@
     --blue: #38bdf8;
     --tag-bg: rgba(18, 9, 10, 0.78);
     --input-bg: rgba(18, 9, 10, 0.88);
+    --scroll-thumb: rgba(251, 146, 60, 0.34);
+    --scroll-thumb-hover: rgba(239, 68, 68, 0.74);
   }
 
   [data-theme="meadow"] {
+    color-scheme: light;
     --bg-gradient: linear-gradient(175deg, #bae6fd 0%, #e0f2fe 45%, #dcfce7 100%);
     --surface: rgba(255, 255, 255, 0.8);
     --surface-2: rgba(240, 253, 244, 0.88);
+    --nav-bg: rgba(255, 255, 255, 0.72);
     --card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(240, 253, 244, 0.86));
     --border: rgba(21, 128, 61, 0.18);
     --border-hi: rgba(2, 132, 199, 0.36);
@@ -204,21 +243,26 @@
     --blue: #0284c7;
     --tag-bg: rgba(220, 252, 231, 0.8);
     --input-bg: rgba(255, 255, 255, 0.95);
+    --scroll-thumb: rgba(21, 128, 61, 0.25);
+    --scroll-thumb-hover: rgba(22, 163, 74, 0.58);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Inter, Roboto, sans-serif;
     background: var(--bg-gradient);
     background-attachment: fixed;
     color: var(--text);
-    min-height: 100vh;
-    padding: 24px 24px 48px;
     line-height: 1.5;
     position: relative;
-    overflow-x: hidden;
     transition: color 0.25s ease;
+    -webkit-font-smoothing: antialiased;
   }
 
   #themeCanvas {
@@ -230,83 +274,224 @@
     z-index: 0;
   }
 
+  /* ==================== Modern App Viewport & Floating Scrollbar ==================== */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top-dock-wrap {
+    flex-shrink: 0;
+    padding: 14px 20px 8px;
+    z-index: 15;
+    transition: padding 0.2s ease;
+  }
+
+  .top-dock {
+    max-width: 1060px;
+    margin: 0 auto;
+    height: 52px;
+    padding: 0 8px 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--nav-bg);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+    transition: box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+  }
+
+  .top-dock-wrap.scrolled .top-dock {
+    border-color: var(--border-hi);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+  }
+
+  .app-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+    padding: 10px 20px 44px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+
+  /* Sleek modern thin floating scrollbar (Chromium / Edge / WebKit) */
+  .app-scroll::-webkit-scrollbar,
+  .scroll-x::-webkit-scrollbar {
+    width: 10px;
+    height: 8px;
+  }
+  .app-scroll::-webkit-scrollbar-track,
+  .scroll-x::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px 0;
+  }
+  .app-scroll::-webkit-scrollbar-thumb,
+  .scroll-x::-webkit-scrollbar-thumb {
+    background-color: var(--scroll-thumb);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+    transition: background-color 0.18s ease;
+  }
+  .app-scroll::-webkit-scrollbar-thumb:hover,
+  .scroll-x::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scroll-thumb-hover);
+    border-width: 2px;
+  }
+  .app-scroll::-webkit-scrollbar-button,
+  .scroll-x::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .app-scroll::-webkit-scrollbar-corner,
+  .scroll-x::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   .container {
     max-width: 1060px;
     margin: 0 auto;
     position: relative;
-    z-index: 1;
   }
 
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 24px;
-  }
-
-  .brand { display: flex; align-items: center; gap: 13px; }
-
-  .logo {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
-    display: grid;
-    place-items: center;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  }
-
-  .brand h1 { font-size: 1.24rem; font-weight: 700; letter-spacing: -0.02em; }
-
-  .subtitle {
-    font-size: 0.81rem;
-    color: var(--muted);
-    display: flex;
+  /* Compact Live Status Chip (replaces bulky traditional app title header) */
+  .status-chip {
+    display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin-top: 2px;
+    min-width: 0;
+    padding: 5px 10px 5px 8px;
+    border-radius: 999px;
+    background: var(--tag-bg);
+    border: 1px solid var(--border);
+    font-size: 0.77rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
+  }
+
+  .status-chip strong {
+    color: var(--text);
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   .live-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--green);
-    box-shadow: 0 0 10px var(--green);
+    box-shadow: 0 0 9px var(--green);
     display: inline-block;
+    flex-shrink: 0;
   }
-  .live-dot.offline { background: var(--red); box-shadow: 0 0 10px var(--red); }
+  .live-dot.offline { background: var(--red); box-shadow: 0 0 9px var(--red); }
 
-  .toolbar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-
+  /* Center Segmented Floating Tabs */
   .tabs {
     display: inline-flex;
-    background: var(--surface);
-    backdrop-filter: blur(12px);
+    align-items: center;
+    background: var(--tag-bg);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 4px;
-    gap: 4px;
+    padding: 3px;
+    gap: 2px;
   }
 
   .tab-btn {
     background: transparent;
     border: none;
     color: var(--muted);
-    padding: 7px 13px;
+    padding: 6px 12px;
     border-radius: 9px;
-    font-size: 0.84rem;
+    font-size: 0.81rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
   }
+
+  .tab-btn svg { opacity: 0.75; flex-shrink: 0; transition: opacity 0.16s ease; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn:hover svg { opacity: 1; }
 
   .tab-btn.active {
     background: var(--surface-2);
     color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--border-hi);
+    box-shadow: inset 0 0 0 1px var(--border-hi), 0 2px 8px rgba(0, 0, 0, 0.16);
+  }
+  .tab-btn.active svg { opacity: 1; color: var(--accent-1); }
+
+  /* Right Action Cluster */
+  .dock-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+    border-color: var(--border-hi);
+  }
+  .icon-btn:active { transform: scale(0.96); }
+  .icon-btn.square { width: 34px; padding: 0; }
+  .icon-btn.spinning svg { animation: spinOnce 0.55s cubic-bezier(0.4, 0, 0.2, 1); }
+
+  @keyframes spinOnce {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes tabFade {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .tab-view { animation: tabFade 0.18s ease; }
+
+  @media (max-width: 780px) {
+    .top-dock-wrap { padding: 10px 12px 6px; }
+    .app-scroll { padding: 8px 12px 36px; }
+    .status-chip .status-extra { display: none; }
+    .icon-btn .btn-label { display: none; }
+    .icon-btn { width: 34px; padding: 0; }
+    .tab-btn { padding: 6px 9px; font-size: 0.78rem; }
   }
 
   .btn {
@@ -342,7 +527,7 @@
     border-radius: 12px;
     padding: 11px 16px;
     font-size: 0.85rem;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
     display: none;
     align-items: center;
     justify-content: space-between;
@@ -504,7 +689,7 @@
     padding: 24px;
     display: none;
   }
-  .panel.active { display: block; }
+  .panel.active { display: block; animation: tabFade 0.18s ease; }
 
   .theme-group-title {
     font-size: 0.78rem;
@@ -591,6 +776,7 @@
   .toggle-row span { font-size: 0.9rem; font-weight: 500; }
   .toggle-row small { display: block; color: var(--muted); font-size: 0.78rem; }
 
+  .scroll-x { overflow-x: auto; }
   .scan-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.84rem; }
   .scan-table th, .scan-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
   .scan-table th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -601,6 +787,7 @@
     bottom: 22px;
     right: 22px;
     background: var(--surface-2);
+    backdrop-filter: blur(16px);
     border: 1px solid var(--border-hi);
     color: var(--text);
     padding: 10px 16px;
@@ -611,7 +798,7 @@
     transform: translateY(10px);
     transition: all 0.2s ease;
     pointer-events: none;
-    z-index: 20;
+    z-index: 30;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 
@@ -625,51 +812,63 @@
 <body>
 <canvas id="themeCanvas" aria-hidden="true"></canvas>
 
-<div class="container">
-  <header>
-    <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="7" width="16" height="10" rx="2" />
-          <line x1="22" y1="11" x2="22" y2="13" />
-          <path d="M10 9.5L8 12h4l-2 2.5" />
-        </svg>
+<div class="app-shell">
+  <div class="top-dock-wrap" id="topDockWrap">
+    <nav class="top-dock" aria-label="Primary navigation">
+      <div class="status-chip" id="statusChip" title="Local telemetry status">
+        <span id="liveDot" class="live-dot"></span>
+        <span id="statusText">Connecting…</span>
       </div>
-      <div>
-        <h1>Wireless Battery Monitor</h1>
-        <div class="subtitle">
-          <span id="liveDot" class="live-dot"></span>
-          <span id="statusText">Connecting to local telemetry…</span>
-        </div>
-      </div>
-    </div>
 
-    <div class="toolbar">
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="devices">Devices</button>
-        <button class="tab-btn" data-tab="themes">Themes</button>
-        <button class="tab-btn" data-tab="scanner">HID Scanner</button>
-        <button class="tab-btn" data-tab="settings">Settings</button>
+        <button class="tab-btn active" data-tab="devices">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="16" height="10" rx="2" /><line x1="22" y1="11" x2="22" y2="13" />
+          </svg>
+          Devices
+        </button>
+        <button class="tab-btn" data-tab="themes">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18 4 4 0 0 0 0-8 2 2 0 0 1 0-4" />
+          </svg>
+          Themes
+        </button>
+        <button class="tab-btn" data-tab="scanner">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          Scanner
+        </button>
+        <button class="tab-btn" data-tab="settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          Settings
+        </button>
       </div>
-      <button class="btn" id="checkUpdatesBtn" title="Check GitHub for new versions">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        Updates
-      </button>
-      <button class="btn" id="refreshBtn">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-        </svg>
-        Refresh
-      </button>
-    </div>
-  </header>
 
-  <div id="infoBanner" class="banner"></div>
-  <div id="updateBanner" class="banner"></div>
+      <div class="dock-actions">
+        <button class="icon-btn" id="checkUpdatesBtn" title="Check GitHub for updates">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span class="btn-label">Updates</span>
+        </button>
+        <button class="icon-btn square" id="refreshBtn" title="Refresh telemetry now" aria-label="Refresh telemetry">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <main class="app-scroll" id="appScroll">
+    <div class="container">
+      <div id="infoBanner" class="banner"></div>
+      <div id="updateBanner" class="banner"></div>
 
   <!-- Devices Tab -->
   <section id="tab-devices">
@@ -714,7 +913,7 @@
       </div>
       <button class="btn btn-primary" id="runScanBtn">Scan USB HID Bus</button>
     </div>
-    <div id="scanResults" style="margin-top:14px; color:var(--muted); font-size:0.86rem;">
+    <div id="scanResults" class="scroll-x" style="margin-top:14px; color:var(--muted); font-size:0.86rem;">
       Click <strong>Scan USB HID Bus</strong> to inspect attached receivers and peripherals.
     </div>
   </section>
@@ -788,22 +987,24 @@
       <button class="btn" id="resetTaskbarPosBtn">Reset Taskbar Position</button>
     </div>
   </section>
+    </div>
+  </main>
 </div>
 
 <div id="toast" class="toast"></div>
 
 <script>
   const THEMES = [
-    { id: 'obsidian',  group: 'hardware', name: 'Obsidian Telemetry', desc: 'Sleek dark hardware slate', icon: '⚡', swatch: 'linear-gradient(135deg, #090d16, #1e293b, #0ea5e9)' },
-    { id: 'arctic',    group: 'hardware', name: 'Arctic Daylight',    desc: 'Crisp minimalist light mode', icon: '☀️', swatch: 'linear-gradient(135deg, #f8fafc, #cbd5e1, #0284c7)' },
-    { id: 'rain',      group: 'weather',  name: 'Midnight Rain',      desc: 'Storm indigo with falling rain', icon: '🌧️', swatch: 'linear-gradient(135deg, #0b132b, #162447, #38bdf8)' },
-    { id: 'snowfall',  group: 'weather',  name: 'Tokyo Snowfall',     desc: 'Drifting winter snowflakes', icon: '❄️', swatch: 'linear-gradient(135deg, #0f1c30, #2b4c70, #bae6fd)' },
-    { id: 'sunset',    group: 'weather',  name: 'Golden Sunset',      desc: 'Warm dusk sky & amber glow', icon: '🌇', swatch: 'linear-gradient(135deg, #1f1135, #7c2d12, #f97316)' },
-    { id: 'aurora',    group: 'weather',  name: 'Aurora Borealis',    desc: 'Flowing northern lights', icon: '🌌', swatch: 'linear-gradient(135deg, #040d19, #10b981, #8b5cf6)' },
-    { id: 'sakura',    group: 'anime',    name: 'Sakura Shrine',      desc: 'Drifting cherry blossom petals', icon: '🌸', swatch: 'linear-gradient(135deg, #1b1026, #4a1d47, #f472b6)' },
-    { id: 'cyberpunk', group: 'anime',    name: 'Cyberpunk Neo-Tokyo',desc: 'Neon cyan & magenta rain', icon: '🌃', swatch: 'linear-gradient(135deg, #090414, #ec4899, #06b6d4)' },
-    { id: 'shonen',    group: 'anime',    name: 'Shonen Flame',       desc: 'Rising crimson battle embers', icon: '🔥', swatch: 'linear-gradient(135deg, #12090a, #7f1d1d, #f97316)' },
-    { id: 'meadow',    group: 'anime',    name: 'Studio Meadow',      desc: 'Sunlit Ghibli sky & wisps', icon: '🍃', swatch: 'linear-gradient(135deg, #7dd3fc, #dcfce7, #16a34a)' },
+    { id: 'obsidian',  group: 'hardware', name: 'Obsidian Telemetry', desc: 'Sleek dark hardware slate', icon: '⚡', metaColor: '#090d16', swatch: 'linear-gradient(135deg, #090d16, #1e293b, #0ea5e9)' },
+    { id: 'arctic',    group: 'hardware', name: 'Arctic Daylight',    desc: 'Crisp minimalist light mode', icon: '☀️', metaColor: '#f8fafc', swatch: 'linear-gradient(135deg, #f8fafc, #cbd5e1, #0284c7)' },
+    { id: 'rain',      group: 'weather',  name: 'Midnight Rain',      desc: 'Storm indigo with falling rain', icon: '🌧️', metaColor: '#0b132b', swatch: 'linear-gradient(135deg, #0b132b, #162447, #38bdf8)' },
+    { id: 'snowfall',  group: 'weather',  name: 'Tokyo Snowfall',     desc: 'Drifting winter snowflakes', icon: '❄️', metaColor: '#0f1c30', swatch: 'linear-gradient(135deg, #0f1c30, #2b4c70, #bae6fd)' },
+    { id: 'sunset',    group: 'weather',  name: 'Golden Sunset',      desc: 'Warm dusk sky & amber glow', icon: '🌇', metaColor: '#1f1135', swatch: 'linear-gradient(135deg, #1f1135, #7c2d12, #f97316)' },
+    { id: 'aurora',    group: 'weather',  name: 'Aurora Borealis',    desc: 'Flowing northern lights', icon: '🌌', metaColor: '#040d19', swatch: 'linear-gradient(135deg, #040d19, #10b981, #8b5cf6)' },
+    { id: 'sakura',    group: 'anime',    name: 'Sakura Shrine',      desc: 'Drifting cherry blossom petals', icon: '🌸', metaColor: '#1b1026', swatch: 'linear-gradient(135deg, #1b1026, #4a1d47, #f472b6)' },
+    { id: 'cyberpunk', group: 'anime',    name: 'Cyberpunk Neo-Tokyo',desc: 'Neon cyan & magenta rain', icon: '🌃', metaColor: '#090414', swatch: 'linear-gradient(135deg, #090414, #ec4899, #06b6d4)' },
+    { id: 'shonen',    group: 'anime',    name: 'Shonen Flame',       desc: 'Rising crimson battle embers', icon: '🔥', metaColor: '#12090a', swatch: 'linear-gradient(135deg, #12090a, #7f1d1d, #f97316)' },
+    { id: 'meadow',    group: 'anime',    name: 'Studio Meadow',      desc: 'Sunlit Ghibli sky & wisps', icon: '🍃', metaColor: '#bae6fd', swatch: 'linear-gradient(135deg, #7dd3fc, #dcfce7, #16a34a)' },
   ];
 
   let currentSnapshot = null;
@@ -935,7 +1136,12 @@
   animateBackground();
 
   function applyTheme(themeId, persist = false) {
-    if (!THEMES.some(t => t.id === themeId)) themeId = 'obsidian';
+    const themeObj = THEMES.find(t => t.id === themeId) || THEMES[0];
+    themeId = themeObj.id;
+    const metaEl = document.getElementById('metaThemeColor');
+    if (metaEl && themeObj.metaColor) {
+      metaEl.setAttribute('content', themeObj.metaColor);
+    }
     if (activeTheme !== themeId) {
       activeTheme = themeId;
       document.documentElement.setAttribute('data-theme', themeId);
@@ -949,7 +1155,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ theme: themeId }),
-      }).then(r => { if (r.ok) showToast(`Theme: ${THEMES.find(t => t.id === themeId).name}`); }).catch(() => {});
+      }).then(r => { if (r.ok) showToast(`Theme: ${themeObj.name}`); }).catch(() => {});
     }
   }
 
@@ -969,6 +1175,15 @@
   }
   renderThemePicker();
 
+  // ==================== Modern Floating Dock Scroll Elevation ====================
+  const appScrollEl = document.getElementById('appScroll');
+  const topDockWrapEl = document.getElementById('topDockWrap');
+  if (appScrollEl && topDockWrapEl) {
+    appScrollEl.addEventListener('scroll', () => {
+      topDockWrapEl.classList.toggle('scrolled', appScrollEl.scrollTop > 8);
+    }, { passive: true });
+  }
+
   // ==================== Dashboard Logic ====================
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -980,10 +1195,17 @@
 
   function switchTab(tabName) {
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabName));
-    document.getElementById('tab-devices').style.display = tabName === 'devices' ? 'block' : 'none';
+    const devTab = document.getElementById('tab-devices');
+    devTab.style.display = tabName === 'devices' ? 'block' : 'none';
+    if (tabName === 'devices') {
+      devTab.classList.remove('tab-view');
+      void devTab.offsetWidth;
+      devTab.classList.add('tab-view');
+    }
     document.getElementById('tab-themes').classList.toggle('active', tabName === 'themes');
     document.getElementById('tab-scanner').classList.toggle('active', tabName === 'scanner');
     document.getElementById('tab-settings').classList.toggle('active', tabName === 'settings');
+    if (appScrollEl) appScrollEl.scrollTo({ top: 0, behavior: 'smooth' });
     if (tabName === 'scanner') runHidScan();
   }
 
@@ -1065,10 +1287,15 @@
 
     const dot = document.getElementById('liveDot');
     const statusText = document.getElementById('statusText');
+    const statusChip = document.getElementById('statusChip');
     dot.classList.remove('offline');
-    const updated = snap.last_poll ? new Date(snap.last_poll).toLocaleTimeString() : 'just now';
-    const ver = snap.version ? `v${snap.version} • ` : '';
-    statusText.textContent = `${ver}${snap.demo_mode ? 'Demo • ' : ''}Live on ${snap.platform} • Updated ${updated}`;
+    const updated = snap.last_poll ? new Date(snap.last_poll).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now';
+    const verLabel = snap.version ? `v${escapeHtml(snap.version)}` : 'Live';
+    const modeLabel = snap.demo_mode ? 'Demo' : 'Live';
+    statusText.innerHTML = `<strong>${verLabel}</strong><span class="status-extra"> · ${modeLabel} · ${escapeHtml(updated)}</span>`;
+    if (statusChip) {
+      statusChip.title = `${verLabel} • ${modeLabel} on ${snap.platform} • Last updated ${updated}`;
+    }
 
     const banner = document.getElementById('infoBanner');
     if (snap.demo_mode) {
@@ -1173,6 +1400,12 @@
   }
 
   async function refreshNow() {
+    const btn = document.getElementById('refreshBtn');
+    if (btn) {
+      btn.classList.remove('spinning');
+      void btn.offsetWidth;
+      btn.classList.add('spinning');
+    }
     try {
       const res = await fetch('/api/refresh', { method: 'POST' });
       renderSnapshot(await res.json());
