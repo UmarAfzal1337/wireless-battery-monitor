@@ -23,16 +23,49 @@ from .models import (
     HistoryPoint,
 )
 from .notifications import send_desktop_notification
-from .protocols import AttackSharkX85Provider, BluetoothBatteryProvider, GloriousMouseProvider
+from .protocols import (
+    AttackSharkX85Provider,
+    BluetoothBatteryProvider,
+    ChineseOemProvider,
+    ControllersProvider,
+    GamingBrandsProvider,
+    GloriousMouseProvider,
+    LogitechHidppProvider,
+    RazerPeripheralProvider,
+)
 
 MAX_HISTORY_POINTS = 240
 
 KNOWN_VENDOR_HINTS: dict[int, str] = {
-    0x258A: "Sinowealth / Glorious",
-    0x3151: "Rongyuan / Attack Shark",
-    0x0C45: "SONiX / Attack Shark X85",
+    0x258A: "Sinowealth / Glorious / VGN",
+    0x3151: "Rongyuan / Attack Shark / Akko",
+    0x0C45: "SONiX / Attack Shark / AJAZZ / AULA",
     0x05AC: "Apple / Shared SONiX",
-    0x1D57: "Xenta / Attack Shark",
+    0x1D57: "Xenta / Attack Shark / Delux / Inphic",
+    0x046D: "Logitech (HID++)",
+    0x1532: "Razer",
+    0x1038: "SteelSeries",
+    0x1B1C: "Corsair",
+    0x0B05: "ASUS ROG / TUF",
+    0x03F0: "HyperX (HP)",
+    0x0951: "HyperX (Kingston)",
+    0x054C: "Sony PlayStation",
+    0x3554: "CompX / VXE / VGN / AULA / LAMZU / Scyrox / Zaopin",
+    0x373B: "ATK / VXE",
+    0x373E: "CompX ODM / Attack Shark R5-R8 / Arbiter",
+    0x37B0: "LAMZU",
+    0x36A7: "WLmouse",
+    0x3837: "MCHOSE",
+    0x41E4: "MCHOSE / BY Keyboard",
+    0x1A2C: "Semico / Attack Shark X98 / AJAZZ",
+    0x260D: "DAREU",
+    0x3434: "Keychron",
+    0x3367: "Endgame Gear",
+    0x33E4: "G-Wolves",
+    0x3770: "Hitscan",
+    0x25A7: "Areson / Redragon",
+    0x391D: "VGN / Rongyuan",
+    0x342D: "Akko / MonsGeek",
 }
 
 
@@ -68,6 +101,11 @@ class BatteryMonitorService:
 
         self._glorious = GloriousMouseProvider()
         self._attack_shark = AttackSharkX85Provider()
+        self._logitech = LogitechHidppProvider()
+        self._razer = RazerPeripheralProvider()
+        self._chinese_oem = ChineseOemProvider()
+        self._gaming_brands = GamingBrandsProvider()
+        self._controllers = ControllersProvider()
         self._bluetooth = BluetoothBatteryProvider()
 
         self.config: AppConfig = config or self._load_config()
@@ -226,7 +264,12 @@ class BatteryMonitorService:
 
         for label, fn in (
             ("Glorious", lambda: self._glorious.poll(self.backend)),
-            ("Attack Shark", lambda: self._attack_shark.poll(self.backend)),
+            ("Attack Shark / Rongyuan / SONiX", lambda: self._attack_shark.poll(self.backend)),
+            ("Logitech HID++", lambda: self._logitech.poll(self.backend)),
+            ("Razer", lambda: self._razer.poll(self.backend)),
+            ("Chinese & OEM Wireless", lambda: self._chinese_oem.poll(self.backend)),
+            ("SteelSeries / ASUS / HyperX", lambda: self._gaming_brands.poll(self.backend)),
+            ("Controllers", lambda: self._controllers.poll(self.backend)),
         ):
             try:
                 readings.extend(fn())

@@ -1,71 +1,49 @@
 # Wireless Battery Monitor
 
-Lightweight, 100% local software to monitor battery percentage, charging status, link mode, and battery history for your wireless peripherals — built specifically for:
+Lightweight, 100% local desktop software to monitor battery percentage, charging status, link mode, and battery trends for wireless mice, keyboards, headsets, and controllers — with a **Windows Taskbar Battery Text** widget (styled like the clock/date), **animated Weather & Anime themes**, **standalone desktop app window**, and **one-click in-app updates**.
 
-- **Glorious Model D Wireless**
-  - 2.4 GHz wireless dongle (`258A:2023`) & USB-C wired cable (`258A:2012`)
-  - Read-only HID Feature Report (`0x83`) — detects battery %, charging, full, asleep, and waking states
-  - Also supports sibling Glorious mice (Model D-, Model O, Model D 2 Pro, Model O 2 Pro)
-- **Attack Shark X85 Pro**
-  - Rongyuan 2.4 GHz wireless dongle (`3151:5006`) — read-only HID Feature Report (`0xF7`) for live wireless battery % & sleep/awake status
-  - USB-C wired cable (`3151:5002`) — detects wired/charging state automatically
-  - SONiX 2.4 GHz dongle revision (`0C45:FEFE`, `0C45:FDFD`, `0C45:FEFC`, `05AC:024F`) — Form 0 (`0x20 0x01`) & Form 1 (`0xAA 0x10`) fallback
-  - Bluetooth mode — reads OS Bluetooth battery level on Windows, Linux, and macOS
+> **Direct Windows `.exe` Download (No Python Required):**
+> Grab `WirelessBatteryMonitor.exe` from [GitHub Releases](https://github.com/UmarAfzal1337/wireless-battery-monitor/releases/latest) and double-click to run!
 
-> All hardware queries are **strictly read-only**. Nothing writes to device firmware, RGB, macros, or profiles.
+## Supported Brands & Ports (2.4 GHz, 4K/8K Dongles, USB-C, Bluetooth, XInput)
+
+All hardware queries are **strictly read-only** — nothing writes to firmware, RGB, macros, or device settings.
+
+- **Glorious**: Model D / D- / O / O- Wireless, Model D 2 / O 2 Pro (1K/4K/8K), Series One / 2 Pro (2.4 GHz & USB-C)
+- **Attack Shark**: X85 / X85 Pro (`3151:4011`, `3151:5006`, `3151:4015`, `3151:5002`, SONiX `0C45:FEFE`), X82 Pro HE, X98, R1 / R3 / R5 Ultra / R6 / R8, X1 / X3 / X3 Pro / X3 Max / X6 / X8 / X11 / X11 Pro / V3 Pro / V6 / G3 Pro
+- **Famous Chinese & Enthusiast Brands**:
+  - **VXE / VGN / ATK**: Dragonfly R1 / R1 SE / R1 Pro / Pro Max, F2 / F2 Ultra+, MAD R, ATK X1 / A9 / F1, VGN V98 / V87 / N75 / V108
+  - **MCHOSE**: A5, L7, M7, A7, K7, G3 V2/V3, G7 Pro, K87, K99, G75, X75
+  - **AULA**: F75, F75 Max, F87 Pro / V2, F99 / F99 MAX, F108 Pro
+  - **AJAZZ**: AJ179 Pro, AK820 Pro / MAX / Max Plus
+  - **LAMZU**: Atlantis / Mini, Maya / Maya X, Thorn, Inca, Tachi, Paro
+  - **WLmouse**: Beast X / Pro / Mini / Max / V2, Beast Miao, Strider, Sword X
+  - **Scyrox** (V8 / V8S), **Zaopin** (Z2), **Delux** (M600/M900 Pro), **Inphic** (IN10), **FURYCUBE**, **DAREU** (A950 Wing), **Redragon**, **Kysona**, **iLovBee**, **GravaStar**, **Hitscan**, **HECATE**, **Arbiter Studio**
+- **Major Global Gaming Brands**:
+  - **Logitech** (HID++ 2.0 Lightspeed / Bolt / Unifying / USB-C: G Pro X Superlight / 2, G305, G502 X, G703, G903, G915, MX Master 3/3S, MX Keys, etc.)
+  - **Razer** (Viper V2/V3/V4 Pro, Viper Ultimate, DeathAdder V2/V3/V4 Pro, Basilisk V3/V4 Pro, Cobra Pro, Orochi V2, Naga Pro/V2/V3, BlackWidow V3/V4 Wireless, DeathStalker V2 Pro, Joro)
+  - **SteelSeries** (Aerox 3/5/9 Wireless, Prime Wireless, Rival 3/650 Wireless, Arctis Nova 7 / 7P / 7X / 5 / Arctis 7 / 9)
+  - **ASUS ROG** (Harpe Ace, Gladius III, Keris, Azoth, Falchion, Omni Receiver & SpeedNova 8K)
+  - **HyperX** (Cloud Alpha / Alpha 2 Wireless, Cloud III / III S Wireless, Pulsefire Haste 2 Wireless)
+  - **Corsair** (Sabre v2 Pro Wireless)
+- **Controllers & Bluetooth**:
+  - **Sony PlayStation**: DualSense, DualSense Edge, DualShock 4 (USB-C & Bluetooth)
+  - **Xbox**: Xbox Wireless / Wired controllers via Windows XInput
+  - **Bluetooth**: Any OS-reported Bluetooth keyboard, mouse, headset, earbuds, or controller (Windows, Linux, macOS)
 
 ## Features
 
-- **System Tray Icon**: Dynamically drawn battery percentage badge (green / amber / red / blue charging) with right-click device status menu.
-- **Local Dashboard**: Clean, offline-first dark telemetry UI on `127.0.0.1` with radial gauges, battery drain sparklines, live SSE updates, and configurable alerts.
-- **Native Low-Battery Alerts**: OS notifications (Windows Toast, Linux `notify-send`, macOS Notification Center) with configurable threshold & cooldown.
-- **Built-in HID Scanner**: Inspect every attached USB HID device's VID:PID, usage page, and interface for instant troubleshooting.
-- **CLI & Demo Modes**: Run in terminal (`--cli`, `--watch`, `--scan`) or preview without hardware (`--demo`).
+- **Standalone Desktop App Window**: Opens in its own clean app window (no browser tabs or address bar).
+- **Windows Taskbar Battery Text**: Compact text right beside your Windows clock & date (Stacked 2-line or Single-line, colored or clock-matched monochrome, draggable horizontally, auto-hides in fullscreen games).
+- **10 Built-In Themes**:
+  - *Hardware*: Obsidian Telemetry, Arctic Daylight
+  - *Animated Weather*: Midnight Rain, Tokyo Snowfall, Golden Sunset, Aurora Borealis
+  - *Animated Anime*: Sakura Shrine, Cyberpunk Neo-Tokyo, Shonen Flame, Studio Meadow
+- **One-Click In-App Updates**: Click **Updates** in the top bar (or right-click tray/taskbar) to check GitHub and update automatically.
+- **Built-In HID Scanner**: Inspect any connected USB device's `VID:PID`, usage page, and interfaces in one click.
 
-## Quick Start
+## Running from Source (Windows / Linux / macOS)
 
-### Windows 10 / 11
-1. Install [Python 3.10+](https://www.python.org/downloads/) (check **"Add Python to PATH"**).
-2. Double-click **`start-windows.bat`** — it creates a local `.venv`, installs `hidapi`, `pystray`, and `Pillow`, puts the live battery icon in your system tray, and opens the dashboard.
-3. *(Optional)* Run **`build-windows-exe.bat`** to package a standalone `dist\WirelessBatteryMonitor.exe`.
-
-### Linux
-1. Grant non-root HID access once (and replug your USB dongles):
-   ```bash
-   sudo ./scripts/install-linux-udev.sh
-   ```
-2. Launch:
-   ```bash
-   ./start-linux-mac.sh
-   ```
-
-### macOS
-```bash
-./start-linux-mac.sh
-```
-*(Grant Input Monitoring permission if macOS prompts when accessing USB HID devices.)*
-
-## Useful CLI Commands
-
-```bash
-# Launch tray + local dashboard
-python -m battery_monitor --open
-
-# Print a one-shot battery table in your terminal
-python -m battery_monitor --cli
-
-# Watch live updates in your terminal
-python -m battery_monitor --cli --watch
-
-# Scan connected USB HID devices (VID:PID & interfaces)
-python -m battery_monitor --scan
-
-# Preview UI with simulated Glorious Model D Wireless & Attack Shark X85 Pro
-python -m battery_monitor --demo --open
-```
-
-## Notes & Troubleshooting
-
-- **Mouse or keyboard shows "Asleep"**: Wireless dongles report offline/asleep after idle timeout to save battery. Move the mouse or tap any key on the X85 Pro to wake it; the monitor remembers and displays the last known percentage while asleep.
-- **Attack Shark X85 Pro plugged in via USB-C**: On Rongyuan firmware, the keyboard switches to USB mode (`3151:5002`) while charging and does not report a live % over the cable; the monitor shows **Charging (USB-C)** alongside the last known wireless percentage.
-- **Different firmware revision / VID:PID?**: Open the **HID Scanner** tab in the dashboard (or run `python -m battery_monitor --scan`) to see the exact `VID:PID` your receiver reports.
+- **Windows**: Double-click `start-windows.bat` (or `build-windows-exe.bat` to build your own `.exe`).
+- **Linux**: Run `sudo ./scripts/install-linux-udev.sh` once, replug dongles, then `./start-linux-mac.sh`.
+- **macOS**: Run `./start-linux-mac.sh`.

@@ -21,6 +21,7 @@ if not exist ".venv\Scripts\python.exe" (
     --onefile ^
     --name "WirelessBatteryMonitor" ^
     --icon "assets\app.ico" ^
+    --add-data "assets\app.ico;assets" ^
     --add-data "battery_monitor\web\index.html;battery_monitor\web" ^
     --hidden-import "hid" ^
     --hidden-import "pystray._win32" ^

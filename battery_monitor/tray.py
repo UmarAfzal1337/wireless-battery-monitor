@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import threading
-import webbrowser
 from typing import Callable
 
+from .app_window import open_app_window
 from .models import DeviceReading, DeviceStatus
 from .monitor import BatteryMonitorService
 
@@ -114,13 +114,13 @@ class TrayController:
         import pystray
 
         def _open_dashboard(icon, item):
-            webbrowser.open(self._url)
+            open_app_window(self._url)
 
         def _refresh(icon, item):
             threading.Thread(target=self._monitor.trigger_refresh, daemon=True).start()
 
         def _check_updates(icon, item):
-            webbrowser.open(f"{self._url}/?check_update=1")
+            open_app_window(f"{self._url}/?check_update=1")
 
         def _toggle_taskbar(icon, item):
             self._monitor.save_config({"taskbar_enabled": not self._monitor.config.taskbar_enabled})

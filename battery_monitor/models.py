@@ -80,6 +80,20 @@ class HistoryPoint:
         return asdict(self)
 
 
+VALID_THEMES: tuple[str, ...] = (
+    "obsidian",
+    "arctic",
+    "rain",
+    "snowfall",
+    "sunset",
+    "aurora",
+    "sakura",
+    "cyberpunk",
+    "shonen",
+    "meadow",
+)
+
+
 @dataclass
 class AppConfig:
     poll_interval_sec: int = 15
@@ -93,6 +107,7 @@ class AppConfig:
     taskbar_layout: str = "stacked"  # "stacked" (2-line like date/time) or "inline" (1-line)
     taskbar_color_mode: str = "colored"  # "colored" or "monochrome"
     taskbar_x_offset: int = 0
+    theme: str = "obsidian"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -106,6 +121,9 @@ class AppConfig:
         color_mode = str(data.get("taskbar_color_mode", defaults.taskbar_color_mode))
         if color_mode not in ("colored", "monochrome"):
             color_mode = defaults.taskbar_color_mode
+        theme = str(data.get("theme", defaults.theme)).strip().lower()
+        if theme not in VALID_THEMES:
+            theme = defaults.theme
         return cls(
             poll_interval_sec=max(3, min(300, int(data.get("poll_interval_sec", defaults.poll_interval_sec)))),
             low_battery_threshold=max(5, min(50, int(data.get("low_battery_threshold", defaults.low_battery_threshold)))),
@@ -118,4 +136,5 @@ class AppConfig:
             taskbar_layout=layout,
             taskbar_color_mode=color_mode,
             taskbar_x_offset=max(-2000, min(2000, int(data.get("taskbar_x_offset", defaults.taskbar_x_offset)))),
+            theme=theme,
         )

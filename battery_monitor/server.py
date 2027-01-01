@@ -18,6 +18,7 @@ from .updater import apply_update, check_for_updates
 
 _BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 WEB_DIR = _BUNDLE_ROOT / "battery_monitor" / "web"
+ASSETS_DIR = _BUNDLE_ROOT / "assets"
 
 
 class LocalDashboardServer:
@@ -49,6 +50,7 @@ class LocalDashboardServer:
         on_shutdown_request = self._on_shutdown_request
         on_restart_request = self._on_restart_request
         index_html_path = WEB_DIR / "index.html"
+        favicon_path = ASSETS_DIR / "app.ico"
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -88,6 +90,33 @@ class LocalDashboardServer:
                     self.send_header("Cache-Control", "no-cache")
                     self.end_headers()
                     self.wfile.write(html)
+                    return
+
+                if path == "/favicon.ico":
+                    if favicon_path.exists():
+                        data = favicon_path.read_bytes()
+                        self.send_response(HTTPStatus.OK)
+                        self.send_header("Content-Type", "image/x-icon")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("Cache-Control", "public, max-age=86400")
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+
+                if path == "/manifest.json":
+                    self._send_json(
+                        {
+                            "name": "Wireless Battery Monitor",
+                            "short_name": "Battery Monitor",
+                            "start_url": "/",
+                            "display": "standalone",
+                            "background_color": "#090d16",
+                            "theme_color": "#090d16",
+                            "icons": [{"src": "/favicon.ico", "sizes": "64x64 128x128 256x256", "type": "image/x-icon"}],
+                        }
+                    )
                     return
 
                 if path == "/api/status":

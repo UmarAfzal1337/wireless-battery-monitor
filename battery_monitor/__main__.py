@@ -7,9 +7,9 @@ import platform
 import signal
 import sys
 import time
-import webbrowser
 
 from . import __version__
+from .app_window import open_app_window
 from .monitor import BatteryMonitorService
 from .server import LocalDashboardServer
 
@@ -130,14 +130,14 @@ def main(argv: list[str] | None = None) -> int:
         # Another instance is already running on this port — bring up its dashboard and exit cleanly
         service.stop()
         if not args.no_open:
-            webbrowser.open(f"http://127.0.0.1:{port}")
+            open_app_window(f"http://127.0.0.1:{port}")
         return 0
 
     print(f"Wireless Battery Monitor v{__version__} running locally at {url}")
 
     should_open = (args.open_browser or bool(getattr(sys, "frozen", False))) and not args.no_open
     if should_open:
-        webbrowser.open(url)
+        open_app_window(url)
 
     signal.signal(signal.SIGINT, lambda *_: (_shutdown(), sys.exit(0)))
     if hasattr(signal, "SIGTERM"):

@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import platform
 import threading
-import webbrowser
 from dataclasses import dataclass
 from typing import Callable
 
+from .app_window import open_app_window
 from .models import DeviceKind, DeviceReading, DeviceStatus
 from .monitor import BatteryMonitorService
 
@@ -352,14 +352,14 @@ class TaskbarOverlay:
 
         # Right-click context menu
         menu = tk.Menu(root, tearoff=0)
-        menu.add_command(label="Open Dashboard", command=lambda: webbrowser.open(self._url))
+        menu.add_command(label="Open Dashboard", command=lambda: open_app_window(self._url))
         menu.add_command(
             label="Refresh Now",
             command=lambda: threading.Thread(target=self._monitor.trigger_refresh, daemon=True).start(),
         )
         menu.add_command(
             label="Check for Updates",
-            command=lambda: webbrowser.open(f"{self._url}/?check_update=1"),
+            command=lambda: open_app_window(f"{self._url}/?check_update=1"),
         )
         menu.add_separator()
         menu.add_command(
@@ -412,7 +412,7 @@ class TaskbarOverlay:
                 dx = event.x_root - self._drag_start_x
                 self._monitor.save_config({"taskbar_x_offset": self._drag_orig_offset + dx})
             else:
-                webbrowser.open(self._url)
+                open_app_window(self._url)
 
         def _on_right_click(event) -> None:
             try:

@@ -1,42 +1,240 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="obsidian">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Wireless Battery Monitor</title>
+<link rel="icon" href="/favicon.ico" />
+<link rel="manifest" href="/manifest.json" />
 <style>
-  :root {
-    --bg: #090d16;
-    --surface: #111827;
-    --surface-2: #161f33;
-    --border: rgba(148, 163, 184, 0.14);
-    --border-hi: rgba(148, 163, 184, 0.28);
+  :root, [data-theme="obsidian"] {
+    --bg-gradient: radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.11), transparent 45%),
+                   radial-gradient(circle at 85% 12%, rgba(167, 139, 250, 0.09), transparent 42%),
+                   #090d16;
+    --surface: rgba(17, 24, 39, 0.84);
+    --surface-2: rgba(22, 31, 51, 0.88);
+    --card-bg: linear-gradient(180deg, rgba(22, 31, 51, 0.86), rgba(15, 23, 42, 0.92));
+    --border: rgba(148, 163, 184, 0.16);
+    --border-hi: rgba(148, 163, 184, 0.32);
     --text: #f1f5f9;
     --muted: #94a3b8;
+    --accent-1: #0ea5e9;
+    --accent-2: #6366f1;
     --green: #4ade80;
     --amber: #fbbf24;
     --red: #f87171;
     --blue: #38bdf8;
-    --purple: #a78bfa;
+    --tag-bg: rgba(15, 23, 42, 0.72);
+    --input-bg: rgba(9, 13, 22, 0.82);
     --radius: 16px;
+  }
+
+  [data-theme="arctic"] {
+    --bg-gradient: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
+    --surface: rgba(255, 255, 255, 0.86);
+    --surface-2: rgba(241, 245, 249, 0.92);
+    --card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.92));
+    --border: rgba(15, 23, 42, 0.1);
+    --border-hi: rgba(15, 23, 42, 0.22);
+    --text: #0f172a;
+    --muted: #475569;
+    --accent-1: #0284c7;
+    --accent-2: #4f46e5;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+    --blue: #0284c7;
+    --tag-bg: rgba(226, 232, 240, 0.7);
+    --input-bg: rgba(255, 255, 255, 0.95);
+  }
+
+  [data-theme="rain"] {
+    --bg-gradient: linear-gradient(175deg, #0b132b 0%, #162447 52%, #1b1b3a 100%);
+    --surface: rgba(13, 23, 48, 0.78);
+    --surface-2: rgba(21, 35, 68, 0.82);
+    --card-bg: linear-gradient(180deg, rgba(22, 36, 71, 0.82), rgba(11, 19, 43, 0.88));
+    --border: rgba(125, 211, 252, 0.2);
+    --border-hi: rgba(125, 211, 252, 0.42);
+    --text: #e0f2fe;
+    --muted: #7dd3fc;
+    --accent-1: #38bdf8;
+    --accent-2: #3b82f6;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #fb7185;
+    --blue: #38bdf8;
+    --tag-bg: rgba(11, 19, 43, 0.75);
+    --input-bg: rgba(11, 19, 43, 0.85);
+  }
+
+  [data-theme="snowfall"] {
+    --bg-gradient: linear-gradient(170deg, #0f1c30 0%, #1c3554 55%, #2b4c70 100%);
+    --surface: rgba(19, 36, 61, 0.72);
+    --surface-2: rgba(30, 54, 88, 0.76);
+    --card-bg: linear-gradient(180deg, rgba(30, 54, 88, 0.76), rgba(15, 28, 48, 0.85));
+    --border: rgba(224, 242, 254, 0.24);
+    --border-hi: rgba(224, 242, 254, 0.48);
+    --text: #f0f9ff;
+    --muted: #bae6fd;
+    --accent-1: #7dd3fc;
+    --accent-2: #60a5fa;
+    --green: #6ee7b7;
+    --amber: #fde047;
+    --red: #fda4af;
+    --blue: #7dd3fc;
+    --tag-bg: rgba(15, 28, 48, 0.68);
+    --input-bg: rgba(15, 28, 48, 0.82);
+  }
+
+  [data-theme="sunset"] {
+    --bg-gradient: linear-gradient(160deg, #1f1135 0%, #4c1d3d 48%, #7c2d12 100%);
+    --surface: rgba(38, 17, 45, 0.76);
+    --surface-2: rgba(63, 25, 56, 0.82);
+    --card-bg: linear-gradient(180deg, rgba(66, 26, 57, 0.82), rgba(34, 15, 39, 0.88));
+    --border: rgba(251, 146, 60, 0.26);
+    --border-hi: rgba(253, 186, 116, 0.5);
+    --text: #fff7ed;
+    --muted: #fed7aa;
+    --accent-1: #f97316;
+    --accent-2: #ec4899;
+    --green: #4ade80;
+    --amber: #fde047;
+    --red: #fb7185;
+    --blue: #38bdf8;
+    --tag-bg: rgba(31, 17, 53, 0.72);
+    --input-bg: rgba(31, 17, 53, 0.85);
+  }
+
+  [data-theme="aurora"] {
+    --bg-gradient: radial-gradient(circle at 25% 15%, rgba(16, 185, 129, 0.22), transparent 50%),
+                   radial-gradient(circle at 75% 20%, rgba(139, 92, 246, 0.22), transparent 50%),
+                   linear-gradient(180deg, #040d19 0%, #091c2b 100%);
+    --surface: rgba(6, 23, 38, 0.78);
+    --surface-2: rgba(11, 34, 54, 0.82);
+    --card-bg: linear-gradient(180deg, rgba(11, 34, 54, 0.82), rgba(5, 18, 30, 0.9));
+    --border: rgba(52, 211, 153, 0.24);
+    --border-hi: rgba(167, 139, 250, 0.46);
+    --text: #ecfdf5;
+    --muted: #a7f3d0;
+    --accent-1: #10b981;
+    --accent-2: #8b5cf6;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #fb7185;
+    --blue: #38bdf8;
+    --tag-bg: rgba(4, 13, 25, 0.72);
+    --input-bg: rgba(4, 13, 25, 0.85);
+  }
+
+  [data-theme="sakura"] {
+    --bg-gradient: radial-gradient(circle at 80% 10%, rgba(244, 114, 182, 0.25), transparent 46%),
+                   linear-gradient(165deg, #1b1026 0%, #31173b 52%, #4a1d47 100%);
+    --surface: rgba(40, 18, 52, 0.78);
+    --surface-2: rgba(62, 27, 74, 0.82);
+    --card-bg: linear-gradient(180deg, rgba(65, 29, 77, 0.82), rgba(32, 15, 43, 0.88));
+    --border: rgba(249, 168, 212, 0.26);
+    --border-hi: rgba(244, 114, 182, 0.55);
+    --text: #fdf2f8;
+    --muted: #f9a8d4;
+    --accent-1: #f472b6;
+    --accent-2: #c084fc;
+    --green: #4ade80;
+    --amber: #fcd34d;
+    --red: #fb7185;
+    --blue: #67e8f9;
+    --tag-bg: rgba(27, 16, 38, 0.72);
+    --input-bg: rgba(27, 16, 38, 0.85);
+  }
+
+  [data-theme="cyberpunk"] {
+    --bg-gradient: radial-gradient(circle at 12% 10%, rgba(236, 72, 153, 0.22), transparent 42%),
+                   radial-gradient(circle at 88% 85%, rgba(6, 182, 212, 0.22), transparent 45%),
+                   #090414;
+    --surface: rgba(16, 8, 34, 0.84);
+    --surface-2: rgba(26, 12, 52, 0.88);
+    --card-bg: linear-gradient(180deg, rgba(24, 12, 48, 0.88), rgba(11, 5, 24, 0.94));
+    --border: rgba(34, 211, 238, 0.3);
+    --border-hi: rgba(244, 63, 94, 0.62);
+    --text: #f0fdfa;
+    --muted: #67e8f9;
+    --accent-1: #ec4899;
+    --accent-2: #06b6d4;
+    --green: #2dd4bf;
+    --amber: #facc15;
+    --red: #f43f5e;
+    --blue: #22d3ee;
+    --tag-bg: rgba(9, 4, 20, 0.82);
+    --input-bg: rgba(9, 4, 20, 0.9);
+  }
+
+  [data-theme="shonen"] {
+    --bg-gradient: radial-gradient(circle at 50% 100%, rgba(239, 68, 68, 0.25), transparent 55%),
+                   linear-gradient(180deg, #12090a 0%, #240f12 60%, #3b1313 100%);
+    --surface: rgba(30, 12, 14, 0.82);
+    --surface-2: rgba(48, 18, 20, 0.86);
+    --card-bg: linear-gradient(180deg, rgba(48, 18, 20, 0.86), rgba(22, 9, 10, 0.92));
+    --border: rgba(251, 146, 60, 0.28);
+    --border-hi: rgba(239, 68, 68, 0.58);
+    --text: #fef2f2;
+    --muted: #fca5a5;
+    --accent-1: #ef4444;
+    --accent-2: #f97316;
+    --green: #4ade80;
+    --amber: #facc15;
+    --red: #f87171;
+    --blue: #38bdf8;
+    --tag-bg: rgba(18, 9, 10, 0.78);
+    --input-bg: rgba(18, 9, 10, 0.88);
+  }
+
+  [data-theme="meadow"] {
+    --bg-gradient: linear-gradient(175deg, #bae6fd 0%, #e0f2fe 45%, #dcfce7 100%);
+    --surface: rgba(255, 255, 255, 0.8);
+    --surface-2: rgba(240, 253, 244, 0.88);
+    --card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(240, 253, 244, 0.86));
+    --border: rgba(21, 128, 61, 0.18);
+    --border-hi: rgba(2, 132, 199, 0.36);
+    --text: #14532d;
+    --muted: #166534;
+    --accent-1: #16a34a;
+    --accent-2: #0284c7;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+    --blue: #0284c7;
+    --tag-bg: rgba(220, 252, 231, 0.8);
+    --input-bg: rgba(255, 255, 255, 0.95);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-    background: radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 42%),
-                radial-gradient(circle at 85% 10%, rgba(167, 139, 250, 0.07), transparent 40%),
-                var(--bg);
+    background: var(--bg-gradient);
+    background-attachment: fixed;
     color: var(--text);
     min-height: 100vh;
-    padding: 28px 24px 48px;
+    padding: 24px 24px 48px;
     line-height: 1.5;
+    position: relative;
+    overflow-x: hidden;
+    transition: color 0.25s ease;
+  }
+
+  #themeCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 0;
   }
 
   .container {
-    max-width: 1040px;
+    max-width: 1060px;
     margin: 0 auto;
+    position: relative;
+    z-index: 1;
   }
 
   header {
@@ -44,34 +242,26 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 26px;
+    gap: 14px;
+    margin-bottom: 24px;
   }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
+  .brand { display: flex; align-items: center; gap: 13px; }
 
   .logo {
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
     display: grid;
     place-items: center;
-    box-shadow: 0 8px 24px rgba(14, 165, 233, 0.25);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   }
 
-  .brand h1 {
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
+  .brand h1 { font-size: 1.24rem; font-weight: 700; letter-spacing: -0.02em; }
 
   .subtitle {
-    font-size: 0.82rem;
+    font-size: 0.81rem;
     color: var(--muted);
     display: flex;
     align-items: center;
@@ -87,22 +277,14 @@
     box-shadow: 0 0 10px var(--green);
     display: inline-block;
   }
+  .live-dot.offline { background: var(--red); box-shadow: 0 0 10px var(--red); }
 
-  .live-dot.offline {
-    background: var(--red);
-    box-shadow: 0 0 10px var(--red);
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
+  .toolbar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 
   .tabs {
     display: inline-flex;
     background: var(--surface);
+    backdrop-filter: blur(12px);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 4px;
@@ -113,9 +295,9 @@
     background: transparent;
     border: none;
     color: var(--muted);
-    padding: 7px 14px;
+    padding: 7px 13px;
     border-radius: 9px;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.16s ease;
@@ -129,43 +311,38 @@
 
   .btn {
     background: var(--surface-2);
+    backdrop-filter: blur(10px);
     color: var(--text);
     border: 1px solid var(--border-hi);
-    padding: 9px 15px;
+    padding: 8px 14px;
     border-radius: 11px;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
   }
 
-  .btn:hover {
-    background: #1e293b;
-    border-color: rgba(148, 163, 184, 0.45);
-  }
-
+  .btn:hover { opacity: 0.92; border-color: var(--accent-1); }
   .btn:active { transform: scale(0.98); }
 
   .btn-primary {
-    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+    color: #fff;
     border-color: transparent;
   }
 
-  .btn-primary:hover {
-    background: linear-gradient(135deg, #0369a1, #4338ca);
-  }
-
   .banner {
-    background: rgba(56, 189, 248, 0.1);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    color: #bae6fd;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-hi);
+    color: var(--text);
     border-radius: 12px;
     padding: 11px 16px;
     font-size: 0.85rem;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     display: none;
     align-items: center;
     justify-content: space-between;
@@ -173,19 +350,18 @@
   }
 
   .banner.warn {
-    background: rgba(248, 113, 113, 0.1);
-    border-color: rgba(248, 113, 113, 0.32);
-    color: #fecaca;
+    border-color: var(--red);
   }
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(335px, 1fr));
+    gap: 18px;
   }
 
   .card {
-    background: linear-gradient(180deg, rgba(22, 31, 51, 0.92), rgba(17, 24, 39, 0.96));
+    background: var(--card-bg);
+    backdrop-filter: blur(14px);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 22px;
@@ -194,41 +370,31 @@
     transition: border-color 0.2s ease, transform 0.2s ease;
   }
 
-  .card:hover {
-    border-color: var(--border-hi);
-  }
+  .card:hover { border-color: var(--border-hi); transform: translateY(-1px); }
 
   .card-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
   }
 
-  .dev-title-row {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-  }
+  .dev-title-row { display: flex; align-items: center; gap: 13px; }
 
   .dev-icon {
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: rgba(148, 163, 184, 0.08);
+    background: var(--tag-bg);
     border: 1px solid var(--border);
     display: grid;
     place-items: center;
-    color: #e2e8f0;
+    color: var(--text);
     flex-shrink: 0;
   }
 
-  .dev-name {
-    font-size: 1.08rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
+  .dev-name { font-size: 1.06rem; font-weight: 700; letter-spacing: -0.01em; }
 
   .dev-meta {
     font-size: 0.78rem;
@@ -244,7 +410,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 999px;
@@ -252,37 +418,16 @@
     white-space: nowrap;
   }
 
-  .pill-online { background: rgba(74, 222, 128, 0.12); color: var(--green); border-color: rgba(74, 222, 128, 0.25); }
-  .pill-charging { background: rgba(56, 189, 248, 0.14); color: var(--blue); border-color: rgba(56, 189, 248, 0.3); }
-  .pill-asleep { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.24); }
-  .pill-error { background: rgba(248, 113, 113, 0.12); color: var(--red); border-color: rgba(248, 113, 113, 0.28); }
+  .pill-online { background: rgba(74, 222, 128, 0.14); color: var(--green); border-color: rgba(74, 222, 128, 0.3); }
+  .pill-charging { background: rgba(56, 189, 248, 0.16); color: var(--blue); border-color: rgba(56, 189, 248, 0.34); }
+  .pill-asleep { background: var(--tag-bg); color: var(--muted); border-color: var(--border); }
+  .pill-error { background: rgba(248, 113, 113, 0.15); color: var(--red); border-color: rgba(248, 113, 113, 0.32); }
 
-  .telemetry {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    margin-bottom: 18px;
-  }
+  .telemetry { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; }
 
-  .ring-wrap {
-    position: relative;
-    width: 112px;
-    height: 112px;
-    flex-shrink: 0;
-  }
-
-  .ring-wrap svg {
-    width: 112px;
-    height: 112px;
-    transform: rotate(-90deg);
-  }
-
-  .ring-bg {
-    fill: none;
-    stroke: rgba(148, 163, 184, 0.12);
-    stroke-width: 9;
-  }
-
+  .ring-wrap { position: relative; width: 110px; height: 110px; flex-shrink: 0; }
+  .ring-wrap svg { width: 110px; height: 110px; transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--border); stroke-width: 9; }
   .ring-fg {
     fill: none;
     stroke-width: 9;
@@ -299,121 +444,120 @@
     justify-content: center;
   }
 
-  .ring-pct {
-    font-size: 1.65rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-  }
+  .ring-pct { font-size: 1.62rem; font-weight: 800; letter-spacing: -0.03em; }
+  .ring-sub { font-size: 0.69rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 
-  .ring-sub {
-    font-size: 0.7rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-
-  .stats {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-  }
+  .stats { flex: 1; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 
   .bar-track {
     width: 100%;
     height: 8px;
-    background: rgba(148, 163, 184, 0.12);
+    background: var(--border);
     border-radius: 999px;
     overflow: hidden;
   }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease, background 0.3s ease; }
 
-  .bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 0.5s ease, background 0.3s ease;
-  }
+  .detail-text { font-size: 0.83rem; color: var(--text); opacity: 0.9; }
 
-  .detail-text {
-    font-size: 0.84rem;
-    color: #cbd5e1;
-  }
-
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .tag {
-    font-size: 0.73rem;
+    font-size: 0.72rem;
     color: var(--muted);
-    background: rgba(15, 23, 42, 0.75);
+    background: var(--tag-bg);
     border: 1px solid var(--border);
     padding: 3px 8px;
     border-radius: 7px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
-  .sparkline-box {
-    border-top: 1px solid var(--border);
-    padding-top: 14px;
-    margin-top: 4px;
-  }
-
-  .sparkline-hdr {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.75rem;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-
-  .sparkline-svg {
-    width: 100%;
-    height: 46px;
-    display: block;
-  }
+  .sparkline-box { border-top: 1px solid var(--border); padding-top: 13px; margin-top: 4px; }
+  .sparkline-hdr { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-bottom: 6px; }
+  .sparkline-svg { width: 100%; height: 44px; display: block; }
 
   .empty-state {
     background: var(--surface);
+    backdrop-filter: blur(12px);
     border: 1px dashed var(--border-hi);
     border-radius: var(--radius);
-    padding: 42px 26px;
+    padding: 38px 26px;
     text-align: center;
-    max-width: 680px;
-    margin: 24px auto;
+    max-width: 720px;
+    margin: 22px auto;
   }
-
   .empty-state h2 { font-size: 1.15rem; margin-bottom: 8px; }
-  .empty-state p { color: var(--muted); font-size: 0.9rem; margin-bottom: 14px; }
+  .empty-state p { color: var(--muted); font-size: 0.88rem; margin-bottom: 14px; }
 
-  .checklist {
-    text-align: left;
-    display: inline-block;
-    font-size: 0.85rem;
-    color: #cbd5e1;
-    margin: 12px 0 20px;
-    padding-left: 18px;
+  .brand-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 14px 0 22px;
   }
-
-  .checklist li { margin-bottom: 6px; }
 
   .panel {
     background: var(--surface);
+    backdrop-filter: blur(14px);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 24px;
     display: none;
   }
-
   .panel.active { display: block; }
+
+  .theme-group-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 20px 0 12px;
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+  }
+
+  .theme-card {
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text);
+    transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .theme-card:hover { transform: translateY(-2px); border-color: var(--border-hi); }
+  .theme-card.active {
+    border-color: var(--accent-1);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+  }
+
+  .theme-swatch {
+    height: 58px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-size: 1.15rem;
+  }
+
+  .theme-name { font-size: 0.92rem; font-weight: 700; }
+  .theme-desc { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
 
   .form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 18px;
-    margin-top: 18px;
+    gap: 16px;
+    margin-top: 16px;
   }
 
   .field label {
@@ -424,14 +568,14 @@
     font-weight: 600;
   }
 
-  .field input[type="number"] {
+  .field input[type="number"], .field select {
     width: 100%;
-    background: var(--bg);
+    background: var(--input-bg);
     border: 1px solid var(--border-hi);
     color: var(--text);
     padding: 10px 12px;
     border-radius: 10px;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
 
   .toggle-row {
@@ -442,52 +586,33 @@
     border: 1px solid var(--border);
     padding: 13px 16px;
     border-radius: 12px;
-    margin-top: 14px;
+    margin-top: 13px;
   }
-
   .toggle-row span { font-size: 0.9rem; font-weight: 500; }
   .toggle-row small { display: block; color: var(--muted); font-size: 0.78rem; }
 
-  .scan-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 16px;
-    font-size: 0.84rem;
-  }
-
-  .scan-table th, .scan-table td {
-    text-align: left;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .scan-table th {
-    color: var(--muted);
-    font-weight: 600;
-    font-size: 0.76rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
+  .scan-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.84rem; }
+  .scan-table th, .scan-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .scan-table th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
   .toast {
     position: fixed;
     bottom: 22px;
     right: 22px;
-    background: #1e293b;
+    background: var(--surface-2);
     border: 1px solid var(--border-hi);
     color: var(--text);
     padding: 10px 16px;
     border-radius: 11px;
     font-size: 0.84rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     opacity: 0;
     transform: translateY(10px);
     transition: all 0.2s ease;
     pointer-events: none;
+    z-index: 20;
   }
-
   .toast.show { opacity: 1; transform: translateY(0); }
 
   @keyframes pulseCharge {
@@ -498,6 +623,8 @@
 </style>
 </head>
 <body>
+<canvas id="themeCanvas" aria-hidden="true"></canvas>
+
 <div class="container">
   <header>
     <div class="brand">
@@ -520,6 +647,7 @@
     <div class="toolbar">
       <div class="tabs" role="tablist">
         <button class="tab-btn active" data-tab="devices">Devices</button>
+        <button class="tab-btn" data-tab="themes">Themes</button>
         <button class="tab-btn" data-tab="scanner">HID Scanner</button>
         <button class="tab-btn" data-tab="settings">Settings</button>
       </div>
@@ -529,7 +657,7 @@
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        Check Updates
+        Updates
       </button>
       <button class="btn" id="refreshBtn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -547,17 +675,34 @@
   <section id="tab-devices">
     <div id="deviceGrid" class="grid"></div>
     <div id="emptyState" class="empty-state" style="display:none;">
-      <h2>No supported wireless devices detected yet</h2>
-      <p>Plug in your <strong>Glorious Model D Wireless</strong> or <strong>Attack Shark X85 Pro</strong> receiver (or USB-C cable) and move the mouse / press a key to wake it.</p>
-      <ul class="checklist">
-        <li><strong>Glorious Model D Wireless:</strong> 2.4GHz dongle (<code>258A:2023</code>) or USB-C cable (<code>258A:2012</code>)</li>
-        <li><strong>Attack Shark X85 Pro:</strong> 2.4GHz dongle (<code>3151:5006</code> or SONiX <code>0C45:FEFE</code>), USB-C (<code>3151:5002</code>), or Bluetooth</li>
-        <li><strong>Linux users:</strong> Run <code>sudo ./scripts/install-linux-udev.sh</code> once and replug dongles</li>
-      </ul>
-      <div>
-        <button class="btn btn-primary" onclick="switchTab('scanner')">Open HID Scanner</button>
+      <h2>No wireless peripherals detected yet</h2>
+      <p>Plug in your 2.4 GHz dongle, USB-C cable, or connect via Bluetooth, then move your mouse or press a key to wake it.</p>
+      <div class="brand-pills">
+        <span class="tag">Glorious</span><span class="tag">Attack Shark</span><span class="tag">Logitech</span>
+        <span class="tag">Razer</span><span class="tag">VXE / VGN / ATK</span><span class="tag">MCHOSE</span>
+        <span class="tag">AULA</span><span class="tag">AJAZZ</span><span class="tag">LAMZU</span>
+        <span class="tag">WLmouse</span><span class="tag">Scyrox</span><span class="tag">Zaopin</span>
+        <span class="tag">SteelSeries</span><span class="tag">ASUS ROG</span><span class="tag">HyperX</span>
+        <span class="tag">Corsair</span><span class="tag">Delux / Inphic</span><span class="tag">DAREU / Redragon</span>
+        <span class="tag">PlayStation</span><span class="tag">Xbox</span><span class="tag">Bluetooth</span>
       </div>
+      <button class="btn btn-primary" onclick="switchTab('scanner')">Open HID Scanner</button>
     </div>
+  </section>
+
+  <!-- Themes Tab -->
+  <section id="tab-themes" class="panel">
+    <h2 style="font-size:1.1rem;">App Themes</h2>
+    <p style="color:var(--muted); font-size:0.84rem; margin-top:2px;">Pick a hardware, animated weather, or anime theme. Saved automatically.</p>
+
+    <div class="theme-group-title">Hardware Classics</div>
+    <div class="theme-grid" id="themeGridHardware"></div>
+
+    <div class="theme-group-title">Animated Weather Themes</div>
+    <div class="theme-grid" id="themeGridWeather"></div>
+
+    <div class="theme-group-title">Animated Anime Themes</div>
+    <div class="theme-grid" id="themeGridAnime"></div>
   </section>
 
   <!-- HID Scanner Tab -->
@@ -602,15 +747,15 @@
         <span>Desktop Low-Battery Notifications</span>
         <small>Send a native Windows/Linux/macOS notification when battery drops below threshold</small>
       </div>
-      <input type="checkbox" id="notifEnabled" checked style="width:20px; height:20px; accent-color:#38bdf8;" />
+      <input type="checkbox" id="notifEnabled" checked style="width:20px; height:20px; accent-color:var(--accent-1);" />
     </div>
 
     <div class="toggle-row">
       <div>
         <span>Monitor Bluetooth Peripherals</span>
-        <small>Also detect Attack Shark X85 Pro in Bluetooth mode and other OS Bluetooth devices</small>
+        <small>Also detect Bluetooth keyboards, mice, headphones, and earbuds reported by your OS</small>
       </div>
-      <input type="checkbox" id="btEnabled" checked style="width:20px; height:20px; accent-color:#38bdf8;" />
+      <input type="checkbox" id="btEnabled" checked style="width:20px; height:20px; accent-color:var(--accent-1);" />
     </div>
 
     <div class="toggle-row">
@@ -618,20 +763,20 @@
         <span>Windows Taskbar Battery Text</span>
         <small>Display compact battery text directly beside the Windows clock &amp; date (drag left/right to position)</small>
       </div>
-      <input type="checkbox" id="taskbarEnabled" checked style="width:20px; height:20px; accent-color:#38bdf8;" />
+      <input type="checkbox" id="taskbarEnabled" checked style="width:20px; height:20px; accent-color:var(--accent-1);" />
     </div>
 
     <div class="form-grid" style="margin-top:14px;">
       <div class="field">
         <label for="taskbarLayout">Taskbar Text Style</label>
-        <select id="taskbarLayout" style="width:100%; background:var(--bg); border:1px solid var(--border-hi); color:var(--text); padding:10px 12px; border-radius:10px; font-size:0.9rem;">
+        <select id="taskbarLayout">
           <option value="stacked">Stacked 2-line (like Clock &amp; Date)</option>
           <option value="inline">Single Line (Mouse 74% · KB 85%)</option>
         </select>
       </div>
       <div class="field">
         <label for="taskbarColorMode">Taskbar Text Color</label>
-        <select id="taskbarColorMode" style="width:100%; background:var(--bg); border:1px solid var(--border-hi); color:var(--text); padding:10px 12px; border-radius:10px; font-size:0.9rem;">
+        <select id="taskbarColorMode">
           <option value="colored">Battery Level Colors (Green / Amber / Red / Blue)</option>
           <option value="monochrome">Monochrome (Matches Windows Clock)</option>
         </select>
@@ -648,8 +793,183 @@
 <div id="toast" class="toast"></div>
 
 <script>
-  let currentSnapshot = null;
+  const THEMES = [
+    { id: 'obsidian',  group: 'hardware', name: 'Obsidian Telemetry', desc: 'Sleek dark hardware slate', icon: '⚡', swatch: 'linear-gradient(135deg, #090d16, #1e293b, #0ea5e9)' },
+    { id: 'arctic',    group: 'hardware', name: 'Arctic Daylight',    desc: 'Crisp minimalist light mode', icon: '☀️', swatch: 'linear-gradient(135deg, #f8fafc, #cbd5e1, #0284c7)' },
+    { id: 'rain',      group: 'weather',  name: 'Midnight Rain',      desc: 'Storm indigo with falling rain', icon: '🌧️', swatch: 'linear-gradient(135deg, #0b132b, #162447, #38bdf8)' },
+    { id: 'snowfall',  group: 'weather',  name: 'Tokyo Snowfall',     desc: 'Drifting winter snowflakes', icon: '❄️', swatch: 'linear-gradient(135deg, #0f1c30, #2b4c70, #bae6fd)' },
+    { id: 'sunset',    group: 'weather',  name: 'Golden Sunset',      desc: 'Warm dusk sky & amber glow', icon: '🌇', swatch: 'linear-gradient(135deg, #1f1135, #7c2d12, #f97316)' },
+    { id: 'aurora',    group: 'weather',  name: 'Aurora Borealis',    desc: 'Flowing northern lights', icon: '🌌', swatch: 'linear-gradient(135deg, #040d19, #10b981, #8b5cf6)' },
+    { id: 'sakura',    group: 'anime',    name: 'Sakura Shrine',      desc: 'Drifting cherry blossom petals', icon: '🌸', swatch: 'linear-gradient(135deg, #1b1026, #4a1d47, #f472b6)' },
+    { id: 'cyberpunk', group: 'anime',    name: 'Cyberpunk Neo-Tokyo',desc: 'Neon cyan & magenta rain', icon: '🌃', swatch: 'linear-gradient(135deg, #090414, #ec4899, #06b6d4)' },
+    { id: 'shonen',    group: 'anime',    name: 'Shonen Flame',       desc: 'Rising crimson battle embers', icon: '🔥', swatch: 'linear-gradient(135deg, #12090a, #7f1d1d, #f97316)' },
+    { id: 'meadow',    group: 'anime',    name: 'Studio Meadow',      desc: 'Sunlit Ghibli sky & wisps', icon: '🍃', swatch: 'linear-gradient(135deg, #7dd3fc, #dcfce7, #16a34a)' },
+  ];
 
+  let currentSnapshot = null;
+  let activeTheme = 'obsidian';
+
+  // ==================== Animated Weather & Anime Canvas Engine ====================
+  const canvas = document.getElementById('themeCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let animTick = 0;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function seedParticles(theme) {
+    particles = [];
+    const w = canvas.width, h = canvas.height;
+    const countMap = { rain: 110, cyberpunk: 85, snowfall: 80, sakura: 42, shonen: 60, sunset: 36, meadow: 34, aurora: 0, obsidian: 0, arctic: 0 };
+    const n = countMap[theme] || 0;
+    for (let i = 0; i < n; i++) {
+      particles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 1.5 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: 0.6 + Math.random() * 2.2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.04,
+        alpha: 0.25 + Math.random() * 0.6,
+        hue: Math.random(),
+      });
+    }
+  }
+
+  function animateBackground() {
+    requestAnimationFrame(animateBackground);
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    animTick += 0.012;
+
+    if (activeTheme === 'aurora') {
+      for (let band = 0; band < 3; band++) {
+        ctx.beginPath();
+        const baseY = h * (0.18 + band * 0.14);
+        ctx.moveTo(0, baseY);
+        for (let x = 0; x <= w; x += 36) {
+          const y = baseY + Math.sin(x * 0.004 + animTick * (1.2 + band * 0.3) + band) * 42
+                          + Math.cos(x * 0.002 - animTick * 0.8) * 24;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, baseY - 90, 0, baseY + 70);
+        if (band === 0) { grad.addColorStop(0, 'rgba(16,185,129,0)'); grad.addColorStop(1, 'rgba(16,185,129,0.14)'); }
+        else if (band === 1) { grad.addColorStop(0, 'rgba(56,189,248,0)'); grad.addColorStop(1, 'rgba(56,189,248,0.11)'); }
+        else { grad.addColorStop(0, 'rgba(139,92,246,0)'); grad.addColorStop(1, 'rgba(139,92,246,0.12)'); }
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+      return;
+    }
+
+    if (particles.length === 0) return;
+
+    for (const p of particles) {
+      if (activeTheme === 'rain' || activeTheme === 'cyberpunk') {
+        const speed = activeTheme === 'cyberpunk' ? 9 : 11;
+        p.x -= 2.2;
+        p.y += speed + p.vy * 3;
+        if (p.y > h + 20) { p.y = -20; p.x = Math.random() * (w + 120); }
+        if (p.x < -20) p.x = w + 20;
+        ctx.strokeStyle = activeTheme === 'cyberpunk'
+          ? (p.hue > 0.5 ? `rgba(236,72,153,${p.alpha * 0.55})` : `rgba(34,211,238,${p.alpha * 0.6})`)
+          : `rgba(186,230,253,${p.alpha * 0.45})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 3.5, p.y - 16);
+        ctx.stroke();
+      } else if (activeTheme === 'snowfall') {
+        p.x += Math.sin(animTick + p.rot) * 0.6;
+        p.y += 0.55 + p.r * 0.28;
+        if (p.y > h + 10) { p.y = -10; p.x = Math.random() * w; }
+        ctx.fillStyle = `rgba(240,249,255,${p.alpha * 0.78})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (activeTheme === 'sakura') {
+        p.x += 0.6 + Math.sin(animTick * 1.4 + p.rot) * 0.9;
+        p.y += 0.75 + p.vy * 0.45;
+        p.rot += p.vrot;
+        if (p.y > h + 15) { p.y = -15; p.x = Math.random() * w; }
+        if (p.x > w + 15) p.x = -15;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.hue > 0.5 ? `rgba(249,168,212,${p.alpha * 0.78})` : `rgba(244,114,182,${p.alpha * 0.65})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.78, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (activeTheme === 'shonen') {
+        p.x += Math.sin(animTick * 2 + p.rot) * 0.8;
+        p.y -= 1.1 + p.vy * 0.9;
+        if (p.y < -15) { p.y = h + 15; p.x = Math.random() * w; }
+        ctx.fillStyle = p.hue > 0.45 ? `rgba(249,115,22,${p.alpha * 0.85})` : `rgba(250,204,21,${p.alpha * 0.75})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (activeTheme === 'sunset' || activeTheme === 'meadow') {
+        p.x += 0.4 + Math.cos(animTick + p.rot) * 0.4;
+        p.y -= 0.25 + Math.sin(animTick + p.hue * 6) * 0.25;
+        if (p.x > w + 15) p.x = -15;
+        if (p.y < -15) p.y = h + 15;
+        ctx.fillStyle = activeTheme === 'sunset'
+          ? `rgba(253,186,116,${p.alpha * 0.42})`
+          : `rgba(255,255,255,${p.alpha * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  animateBackground();
+
+  function applyTheme(themeId, persist = false) {
+    if (!THEMES.some(t => t.id === themeId)) themeId = 'obsidian';
+    if (activeTheme !== themeId) {
+      activeTheme = themeId;
+      document.documentElement.setAttribute('data-theme', themeId);
+      seedParticles(themeId);
+    }
+    document.querySelectorAll('.theme-card').forEach(el => {
+      el.classList.toggle('active', el.dataset.themeId === themeId);
+    });
+    if (persist) {
+      fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: themeId }),
+      }).then(r => { if (r.ok) showToast(`Theme: ${THEMES.find(t => t.id === themeId).name}`); }).catch(() => {});
+    }
+  }
+
+  function renderThemePicker() {
+    const groups = { hardware: 'themeGridHardware', weather: 'themeGridWeather', anime: 'themeGridAnime' };
+    for (const [grp, elId] of Object.entries(groups)) {
+      const container = document.getElementById(elId);
+      container.innerHTML = THEMES.filter(t => t.group === grp).map(t => `
+        <button class="theme-card ${t.id === activeTheme ? 'active' : ''}" data-theme-id="${t.id}" onclick="applyTheme('${t.id}', true)">
+          <div class="theme-swatch" style="background:${t.swatch};">
+            <span>${t.icon}</span>
+          </div>
+          <div class="theme-name">${t.name}</div>
+          <div class="theme-desc">${t.desc}</div>
+        </button>`).join('');
+    }
+  }
+  renderThemePicker();
+
+  // ==================== Dashboard Logic ====================
   function showToast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
@@ -659,23 +979,20 @@
   }
 
   function switchTab(tabName) {
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
-    });
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabName));
     document.getElementById('tab-devices').style.display = tabName === 'devices' ? 'block' : 'none';
+    document.getElementById('tab-themes').classList.toggle('active', tabName === 'themes');
     document.getElementById('tab-scanner').classList.toggle('active', tabName === 'scanner');
     document.getElementById('tab-settings').classList.toggle('active', tabName === 'settings');
     if (tabName === 'scanner') runHidScan();
   }
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-  });
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
   function colorForBattery(pct, charging, status) {
     if (charging || status === 'charging') return 'var(--blue)';
     if (status === 'error') return 'var(--red)';
-    if (pct === null || pct === undefined) return '#64748b';
+    if (pct === null || pct === undefined) return 'var(--muted)';
     if (pct <= 15) return 'var(--red)';
     if (pct <= 35) return 'var(--amber)';
     return 'var(--green)';
@@ -683,22 +1000,18 @@
 
   function deviceIconSvg(kind) {
     if (kind === 'mouse') {
-      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="6" y="2" width="12" height="20" rx="6" />
-        <line x1="12" y1="6" x2="12" y2="10" />
-      </svg>`;
+      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="6" /><line x1="12" y1="6" x2="12" y2="10" /></svg>`;
     }
     if (kind === 'keyboard') {
-      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2" y="5" width="20" height="14" rx="2.5" />
-        <line x1="6" y1="9" x2="6.01" y2="9" /><line x1="10" y1="9" x2="10.01" y2="9" /><line x1="14" y1="9" x2="14.01" y2="9" /><line x1="18" y1="9" x2="18.01" y2="9" />
-        <line x1="6" y1="12.5" x2="6.01" y2="12.5" /><line x1="10" y1="12.5" x2="10.01" y2="12.5" /><line x1="14" y1="12.5" x2="14.01" y2="12.5" /><line x1="18" y1="12.5" x2="18.01" y2="12.5" />
-        <line x1="8" y1="16" x2="16" y2="16" />
-      </svg>`;
+      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5" /><line x1="6" y1="9" x2="6.01" y2="9" /><line x1="10" y1="9" x2="10.01" y2="9" /><line x1="14" y1="9" x2="14.01" y2="9" /><line x1="18" y1="9" x2="18.01" y2="9" /><line x1="8" y1="15.5" x2="16" y2="15.5" /></svg>`;
     }
-    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="9" /><path d="M9.5 9.5l5 5m0-5l-5 5"/>
-    </svg>`;
+    if (kind === 'headset') {
+      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`;
+    }
+    if (kind === 'controller') {
+      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="5"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>`;
+    }
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5l5 5m0-5l-5 5"/></svg>`;
   }
 
   function pillClass(status, charging) {
@@ -720,17 +1033,15 @@
 
   function renderSparkline(points, strokeColor) {
     if (!points || points.length < 2) {
-      return `<div style="font-size:0.76rem; color:var(--muted); padding:10px 0;">Collecting battery history…</div>`;
+      return `<div style="font-size:0.75rem; color:var(--muted); padding:8px 0;">Collecting battery history…</div>`;
     }
-    const w = 320, h = 44, pad = 4;
+    const w = 320, h = 42, pad = 4;
     const coords = points.map((pt, idx) => {
       const x = pad + (idx / (points.length - 1)) * (w - pad * 2);
       const y = h - pad - (Math.max(0, Math.min(100, pt.percent)) / 100) * (h - pad * 2);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
-    const first = points[0].percent;
-    const last = points[points.length - 1].percent;
-    const delta = last - first;
+    const delta = points[points.length - 1].percent - points[0].percent;
     const deltaTxt = delta === 0 ? 'Steady' : (delta > 0 ? `+${delta}%` : `${delta}%`);
     return `
       <div class="sparkline-hdr">
@@ -748,18 +1059,22 @@
 
   function renderSnapshot(snap) {
     currentSnapshot = snap;
+    if (snap.config && snap.config.theme) {
+      applyTheme(snap.config.theme, false);
+    }
+
     const dot = document.getElementById('liveDot');
     const statusText = document.getElementById('statusText');
     dot.classList.remove('offline');
     const updated = snap.last_poll ? new Date(snap.last_poll).toLocaleTimeString() : 'just now';
     const ver = snap.version ? `v${snap.version} • ` : '';
-    statusText.textContent = `${ver}${snap.demo_mode ? 'Demo Telemetry • ' : ''}Live on ${snap.platform} • Updated ${updated}`;
+    statusText.textContent = `${ver}${snap.demo_mode ? 'Demo • ' : ''}Live on ${snap.platform} • Updated ${updated}`;
 
     const banner = document.getElementById('infoBanner');
     if (snap.demo_mode) {
       banner.className = 'banner';
       banner.style.display = 'flex';
-      banner.innerHTML = `<span><strong>Demo Mode Active:</strong> Showing simulated Glorious Model D Wireless &amp; Attack Shark X85 Pro readings. Run without <code>--demo</code> on your PC for real USB/Bluetooth hardware.</span>`;
+      banner.innerHTML = `<span><strong>Demo Mode Active:</strong> Showing simulated telemetry.</span>`;
     } else if (!snap.hid_available) {
       banner.className = 'banner warn';
       banner.style.display = 'flex';
@@ -772,7 +1087,6 @@
       banner.style.display = 'none';
     }
 
-    // Update settings inputs when not actively focused
     if (snap.config && !['INPUT', 'SELECT'].includes(document.activeElement.tagName)) {
       document.getElementById('pollInterval').value = snap.config.poll_interval_sec;
       document.getElementById('lowThreshold').value = snap.config.low_battery_threshold;
@@ -796,7 +1110,7 @@
     }
 
     empty.style.display = 'none';
-    const radius = 46;
+    const radius = 45;
     const circumference = 2 * Math.PI * radius;
 
     grid.innerHTML = devices.map(dev => {
@@ -828,9 +1142,9 @@
 
           <div class="telemetry">
             <div class="ring-wrap">
-              <svg viewBox="0 0 112 112">
-                <circle class="ring-bg" cx="56" cy="56" r="${radius}" />
-                <circle class="ring-fg" cx="56" cy="56" r="${radius}" stroke="${accent}"
+              <svg viewBox="0 0 110 110">
+                <circle class="ring-bg" cx="55" cy="55" r="${radius}" />
+                <circle class="ring-fg" cx="55" cy="55" r="${radius}" stroke="${accent}"
                   stroke-dasharray="${circumference.toFixed(2)}"
                   stroke-dashoffset="${offset.toFixed(2)}" />
               </svg>
@@ -853,9 +1167,7 @@
             </div>
           </div>
 
-          <div class="sparkline-box">
-            ${renderSparkline(hist, accent)}
-          </div>
+          <div class="sparkline-box">${renderSparkline(hist, accent)}</div>
         </article>`;
     }).join('');
   }
@@ -863,8 +1175,7 @@
   async function refreshNow() {
     try {
       const res = await fetch('/api/refresh', { method: 'POST' });
-      const snap = await res.json();
-      renderSnapshot(snap);
+      renderSnapshot(await res.json());
       showToast('Telemetry refreshed');
     } catch {
       showToast('Could not reach local monitor');
@@ -888,25 +1199,15 @@
       out.innerHTML = `
         <table class="scan-table">
           <thead>
-            <tr>
-              <th>VID:PID</th>
-              <th>Product / Manufacturer</th>
-              <th>Match</th>
-              <th>Interfaces &amp; Usage Pages</th>
-            </tr>
+            <tr><th>VID:PID</th><th>Product / Manufacturer</th><th>Match</th><th>Interfaces &amp; Usage Pages</th></tr>
           </thead>
           <tbody>
             ${data.devices.map(d => `
               <tr>
                 <td class="mono">${escapeHtml(d.vid_pid)}</td>
-                <td>
-                  <strong>${escapeHtml(d.product || '(unnamed)')}</strong><br/>
-                  <span style="color:var(--muted); font-size:0.78rem;">${escapeHtml(d.manufacturer)}</span>
-                </td>
+                <td><strong>${escapeHtml(d.product || '(unnamed)')}</strong><br/><span style="color:var(--muted); font-size:0.78rem;">${escapeHtml(d.manufacturer)}</span></td>
                 <td>${d.recognized ? `<span class="pill pill-online">${escapeHtml(d.hint)}</span>` : '<span style="color:var(--muted);">—</span>'}</td>
-                <td class="mono" style="font-size:0.76rem; color:#cbd5e1;">
-                  ${d.interfaces.map(i => `IF${i.interface_number} (${i.usage_page}:${i.usage})`).join('<br/>')}
-                </td>
+                <td class="mono" style="font-size:0.76rem;">${d.interfaces.map(i => `IF${i.interface_number} (${i.usage_page}:${i.usage})`).join('<br/>')}</td>
               </tr>`).join('')}
           </tbody>
         </table>`;
@@ -951,44 +1252,34 @@
     } catch {}
   }
 
-  function hideUpdateBanner() {
-    document.getElementById('updateBanner').style.display = 'none';
-  }
+  function hideUpdateBanner() { document.getElementById('updateBanner').style.display = 'none'; }
 
   async function applyUpdateNow() {
     const banner = document.getElementById('updateBanner');
     banner.className = 'banner';
     banner.style.display = 'flex';
-    banner.innerHTML = `<span><strong>Installing update…</strong> Pulling latest version from GitHub and restarting.</span>`;
+    banner.innerHTML = `<span><strong>Installing update…</strong> Downloading latest version from GitHub and restarting.</span>`;
     try {
       const res = await fetch('/api/update/apply', { method: 'POST' });
       const data = await res.json();
       if (!data.ok) {
         banner.className = 'banner warn';
-        banner.innerHTML = `
-          <span><strong>Update failed:</strong> ${escapeHtml(data.error || 'Unknown error')}</span>
-          <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+        banner.innerHTML = `<span><strong>Update failed:</strong> ${escapeHtml(data.error || 'Unknown error')}</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
         return;
       }
-      banner.innerHTML = `<span><strong>Update installed!</strong> Restarting Wireless Battery Monitor… this page will refresh automatically.</span>`;
+      banner.innerHTML = `<span><strong>Update installed!</strong> Restarting Wireless Battery Monitor…</span>`;
       showToast('Restarting with new version…');
-      // Wait for restarted server to come back online and reload the dashboard
       setTimeout(() => {
         const poll = setInterval(async () => {
           try {
             const r = await fetch('/api/status', { cache: 'no-store' });
-            if (r.ok) {
-              clearInterval(poll);
-              window.location.href = '/';
-            }
+            if (r.ok) { clearInterval(poll); window.location.href = '/'; }
           } catch {}
         }, 900);
-      }, 1500);
+      }, 1600);
     } catch {
       banner.className = 'banner warn';
-      banner.innerHTML = `
-        <span><strong>Update request failed.</strong> Try running <code>git pull</code> manually.</span>
-        <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+      banner.innerHTML = `<span><strong>Update request failed.</strong> Download the latest release from GitHub.</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
     }
   }
 
@@ -1004,15 +1295,13 @@
       const data = await res.json();
       if (!data.ok) {
         banner.className = 'banner warn';
-        banner.innerHTML = `
-          <span><strong>Update check failed:</strong> ${escapeHtml(data.error || 'Could not reach GitHub')}</span>
-          <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+        banner.innerHTML = `<span><strong>Update check failed:</strong> ${escapeHtml(data.error || 'Could not reach GitHub')}</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
         return;
       }
       if (data.update_available) {
         const verDiff = data.remote_version && data.remote_version !== data.current_version
           ? `v${escapeHtml(data.current_version)} → <strong>v${escapeHtml(data.remote_version)}</strong>`
-          : `new commit <code>${escapeHtml(data.remote_sha || '')}</code>`;
+          : `new build <code>${escapeHtml(data.remote_sha || '')}</code>`;
         const summary = data.commit_message ? ` — ${escapeHtml(data.commit_message)}` : '';
         const actionBtn = data.can_auto_update
           ? `<button class="btn btn-primary" onclick="applyUpdateNow()">Update &amp; Restart</button>`
@@ -1028,16 +1317,12 @@
       } else {
         const sha = data.current_sha ? ` • ${escapeHtml(data.current_sha)}` : '';
         banner.className = 'banner';
-        banner.innerHTML = `
-          <span><strong>You're up to date!</strong> Running v${escapeHtml(data.current_version)}${sha}.</span>
-          <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+        banner.innerHTML = `<span><strong>You're up to date!</strong> Running v${escapeHtml(data.current_version)}${sha}.</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
         showToast("You're up to date!");
       }
     } catch {
       banner.className = 'banner warn';
-      banner.innerHTML = `
-        <span><strong>Update check failed:</strong> Could not contact local server.</span>
-        <button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+      banner.innerHTML = `<span><strong>Update check failed.</strong></span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
     } finally {
       btn.disabled = false;
     }
@@ -1049,18 +1334,14 @@
   document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
   document.getElementById('resetTaskbarPosBtn').addEventListener('click', resetTaskbarPosition);
 
-  // Initial fetch + SSE live stream
   fetch('/api/status').then(r => r.json()).then(renderSnapshot).catch(() => {});
-
   if (new URLSearchParams(window.location.search).get('check_update') === '1') {
     checkForUpdates();
     window.history.replaceState({}, '', '/');
   }
 
   const es = new EventSource('/api/events');
-  es.onmessage = (ev) => {
-    try { renderSnapshot(JSON.parse(ev.data)); } catch {}
-  };
+  es.onmessage = (ev) => { try { renderSnapshot(JSON.parse(ev.data)); } catch {} };
   es.onerror = () => {
     document.getElementById('liveDot').classList.add('offline');
     document.getElementById('statusText').textContent = 'Reconnecting to local monitor…';
