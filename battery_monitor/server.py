@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import platform
 import queue
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlparse
 
 from .monitor import BatteryMonitorService
@@ -19,10 +20,17 @@ WEB_DIR = Path(__file__).parent / "web"
 class LocalDashboardServer:
     """Serves the offline-first local dashboard and JSON/SSE API on 127.0.0.1."""
 
-    def __init__(self, monitor: BatteryMonitorService, host: str = "127.0.0.1", port: int = 47821) -> None:
+    def __init__(
+        self,
+        monitor: BatteryMonitorService,
+        host: str = "127.0.0.1",
+        port: int = 47821,
+        on_shutdown_request: Callable[[], None] | None = None,
+    ) -> None:
         self.monitor = monitor
         self.host = host
         self.port = port
+        self._on_shutdown_request = on_shutdown_request
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -33,13 +41,13 @@ class LocalDashboardServer:
 
     def start(self) -> str:
         monitor = self.monitor
+        on_shutdown_request = self._on_shutdown_request
         index_html_path = WEB_DIR / "index.html"
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
 
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-                # Silence noisy per-request stderr logs in background tray mode
                 return
 
             def _send_json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
@@ -109,6 +117,12 @@ class LocalDashboardServer:
                     self._send_json({"ok": True, "config": cfg.to_dict()})
                     return
 
+                if path == "/api/shutdown":
+                    self._send_json({"ok": True})
+                    if on_shutdown_request:
+                        threading.Thread(target=on_shutdown_request, daemon=True).start()
+                    return
+
                 self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
             def _handle_sse(self) -> None:
@@ -137,11 +151,13 @@ class LocalDashboardServer:
                 finally:
                     monitor.unsubscribe(sub)
 
-        class ReusableThreadingHTTPServer(ThreadingHTTPServer):
-            allow_reuse_address = True
+        class SafeThreadingHTTPServer(ThreadingHTTPServer):
+            # Never enable SO_REUSEADDR on Windows: Windows allows two servers to share the same port,
+            # which causes stale background instances to hijack requests after updates.
+            allow_reuse_address = platform.system() != "Windows"
             daemon_threads = True
 
-        self._httpd = ReusableThreadingHTTPServer((self.host, self.port), Handler)
+        self._httpd = SafeThreadingHTTPServer((self.host, self.port), Handler)
         self._thread = threading.Thread(target=self._httpd.serve_forever, name="dashboard-http", daemon=True)
         self._thread.start()
         return self.url

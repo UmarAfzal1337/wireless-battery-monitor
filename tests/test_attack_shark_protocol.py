@@ -198,6 +198,26 @@ class TestAttackSharkX85Protocol(unittest.TestCase):
         self.assertEqual(readings[0].status, DeviceStatus.CHARGING)
         self.assertTrue(readings[0].charging)
 
+    def test_provider_rongyuan_4011_and_4015_cable_merge(self) -> None:
+        dongle = HidDeviceInfo(
+            RONGYUAN_VID, 0x4011, b"x85-4011", interface_number=2, usage_page=RONGYUAN_USAGE_PAGE, usage=RONGYUAN_USAGE, product_string="2.4G Wireless Keyboard"
+        )
+        cable = HidDeviceInfo(
+            RONGYUAN_VID, 0x4015, b"x85-4015", interface_number=2, usage_page=RONGYUAN_USAGE_PAGE, usage=RONGYUAN_USAGE, product_string="Gaming Keyboard"
+        )
+        # Even if dongle returns empty/error while keyboard is on USB-C 3151:4015, USB-C Charging card is shown
+        handle = FakeHandle(feature_replies=[b"\x00" * 65, b"\x00" * 65, b"\x00" * 65])
+        backend = FakeBackend([dongle, cable], {b"x85-4011": handle})
+        provider = AttackSharkX85Provider(sleep_fn=lambda _: None)
+
+        readings = provider.poll(backend)
+        self.assertEqual(len(readings), 1)
+        self.assertEqual(readings[0].name, "Attack Shark X85 Pro")
+        self.assertEqual(readings[0].connection, ConnectionMode.USB_CABLE)
+        self.assertEqual(readings[0].status, DeviceStatus.CHARGING)
+        self.assertEqual(readings[0].pid, "4015")
+        self.assertTrue(readings[0].charging)
+
     def test_sonix_requests_and_parsers(self) -> None:
         req0 = build_sonix_battery_request()
         self.assertEqual(len(req0), 33)

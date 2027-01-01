@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from . import __version__
 from .hid_backend import HidBackend, SystemHidBackend
 from .models import (
     AppConfig,
@@ -76,6 +77,7 @@ class BatteryMonitorService:
         self._last_notified: dict[str, float] = {}
         self._last_poll_iso: str | None = None
         self._subscribers: list[queue.Queue[dict[str, Any]]] = []
+        self._provider_errors: list[str] = []
         self._demo_tick: int = 0
 
         self._load_state()
@@ -220,11 +222,23 @@ class BatteryMonitorService:
 
     def _poll_hardware(self) -> list[DeviceReading]:
         readings: list[DeviceReading] = []
-        readings.extend(self._glorious.poll(self.backend))
-        readings.extend(self._attack_shark.poll(self.backend))
+        errors: list[str] = []
+
+        for label, fn in (
+            ("Glorious", lambda: self._glorious.poll(self.backend)),
+            ("Attack Shark", lambda: self._attack_shark.poll(self.backend)),
+        ):
+            try:
+                readings.extend(fn())
+            except Exception as exc:
+                errors.append(f"{label}: {exc}")
 
         if self.config.enable_bluetooth:
-            bt_readings = self._bluetooth.poll()
+            try:
+                bt_readings = self._bluetooth.poll()
+            except Exception as exc:
+                bt_readings = []
+                errors.append(f"Bluetooth: {exc}")
             # Avoid duplicating Attack Shark X85 Pro if already online via 2.4GHz dongle
             has_x85_hid = any(
                 r.device_id == "attack-shark-x85-pro" and r.status in (DeviceStatus.ONLINE, DeviceStatus.CHARGING)
@@ -234,6 +248,9 @@ class BatteryMonitorService:
                 if has_x85_hid and "x85" in bt.name.lower():
                     continue
                 readings.append(bt)
+
+        with self._lock:
+            self._provider_errors = errors
 
         return readings
 
@@ -411,9 +428,11 @@ class BatteryMonitorService:
                 for dev_id, pts in self._history.items()
             }
             return {
+                "version": __version__,
                 "demo_mode": self.demo_mode,
                 "hid_available": self.backend.available,
                 "hid_error": self.backend.error_message,
+                "provider_errors": list(self._provider_errors),
                 "platform": platform.system(),
                 "last_poll": self._last_poll_iso,
                 "config": self.config.to_dict(),

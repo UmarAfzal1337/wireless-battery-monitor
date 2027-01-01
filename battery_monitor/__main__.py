@@ -88,16 +88,29 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     service.start()
-    server = LocalDashboardServer(service, port=port)
+    tray_ref: list[object] = []
+    shutting_down = {"flag": False}
+
+    def _shutdown(*_args) -> None:
+        if shutting_down["flag"]:
+            return
+        shutting_down["flag"] = True
+        if tray_ref:
+            try:
+                icon = getattr(tray_ref[0], "_icon", None)
+                if icon is not None:
+                    icon.stop()
+            except Exception:
+                pass
+        server.stop()
+        service.stop()
+
+    server = LocalDashboardServer(service, port=port, on_shutdown_request=_shutdown)
     url = server.start()
-    print(f"Wireless Battery Monitor running locally at {url}")
+    print(f"Wireless Battery Monitor v{__version__} running locally at {url}")
 
     if args.open_browser:
         webbrowser.open(url)
-
-    def _shutdown(*_args) -> None:
-        server.stop()
-        service.stop()
 
     signal.signal(signal.SIGINT, lambda *_: (_shutdown(), sys.exit(0)))
     if hasattr(signal, "SIGTERM"):
@@ -108,14 +121,15 @@ def main(argv: list[str] | None = None) -> int:
             from .tray import TrayController
 
             tray = TrayController(service, url, on_quit=_shutdown)
+            tray_ref.append(tray)
             tray.run_blocking()
             return 0
         except Exception as exc:
             print(f"System tray unavailable ({exc}); keeping local dashboard running at {url}")
 
     try:
-        while True:
-            time.sleep(1.0)
+        while not shutting_down["flag"]:
+            time.sleep(0.5)
     except KeyboardInterrupt:
         _shutdown()
     return 0

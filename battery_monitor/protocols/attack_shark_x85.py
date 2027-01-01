@@ -310,8 +310,8 @@ class AttackSharkX85Provider:
             device_id = "attack-shark-x85-pro" if is_x85_pid else f"attack-shark-{pid:04x}"
             reading = self._query_rongyuan_dongle(backend, device_id, name, candidates)
 
-            # If USB-C cable is ALSO plugged in while dongle shows offline, report USB-C charging instead
-            if is_x85_pid and cable_entries and reading.status in (DeviceStatus.ASLEEP, DeviceStatus.OFFLINE):
+            # If USB-C cable is ALSO plugged in while dongle is offline/asleep/unreachable, report USB-C charging
+            if is_x85_pid and cable_entries and reading.status in (DeviceStatus.ASLEEP, DeviceStatus.OFFLINE, DeviceStatus.ERROR):
                 cable = cable_entries[0]
                 reading = DeviceReading(
                     device_id=device_id,
@@ -326,6 +326,7 @@ class AttackSharkX85Provider:
                     pid=cable.pid_hex,
                     protocol=f"Rongyuan USB-C ({cable.vid_pid})",
                     detail="Connected via USB-C cable (charging; unplug or switch to 2.4GHz for live %)",
+                    raw_hex=reading.raw_hex,
                 )
             elif is_x85_pid:
                 has_x85_dongle_online = True

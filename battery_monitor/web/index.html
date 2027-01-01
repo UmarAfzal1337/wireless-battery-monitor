@@ -717,7 +717,8 @@
     const statusText = document.getElementById('statusText');
     dot.classList.remove('offline');
     const updated = snap.last_poll ? new Date(snap.last_poll).toLocaleTimeString() : 'just now';
-    statusText.textContent = `${snap.demo_mode ? 'Demo Telemetry • ' : ''}Live on ${snap.platform} • Updated ${updated}`;
+    const ver = snap.version ? `v${snap.version} • ` : '';
+    statusText.textContent = `${ver}${snap.demo_mode ? 'Demo Telemetry • ' : ''}Live on ${snap.platform} • Updated ${updated}`;
 
     const banner = document.getElementById('infoBanner');
     if (snap.demo_mode) {
@@ -728,6 +729,10 @@
       banner.className = 'banner warn';
       banner.style.display = 'flex';
       banner.innerHTML = `<span><strong>HID Driver Notice:</strong> ${escapeHtml(snap.hid_error)}</span>`;
+    } else if (snap.provider_errors && snap.provider_errors.length > 0) {
+      banner.className = 'banner warn';
+      banner.style.display = 'flex';
+      banner.innerHTML = `<span><strong>Provider Warning:</strong> ${escapeHtml(snap.provider_errors.join(' | '))}</span>`;
     } else {
       banner.style.display = 'none';
     }
@@ -805,6 +810,7 @@
               <div class="tags">
                 ${dev.vid && dev.pid ? `<span class="tag">USB ${escapeHtml(dev.vid)}:${escapeHtml(dev.pid)}</span>` : ''}
                 ${dev.protocol ? `<span class="tag">${escapeHtml(dev.protocol)}</span>` : ''}
+                ${dev.raw_hex ? `<span class="tag" title="Raw HID reply">${escapeHtml(dev.raw_hex)}</span>` : ''}
               </div>
             </div>
           </div>
