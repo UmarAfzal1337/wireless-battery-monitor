@@ -7,6 +7,7 @@ from .controllers import ControllersProvider
 from .gaming_brands import GamingBrandsProvider
 from .glorious import GloriousMouseProvider
 from .logitech import LogitechHidppProvider
+from .rawm import RawmMouseProvider
 from .razer import RazerPeripheralProvider
 
 __all__ = [
@@ -15,6 +16,7 @@ __all__ = [
     "LogitechHidppProvider",
     "RazerPeripheralProvider",
     "ChineseOemProvider",
+    "RawmMouseProvider",
     "GamingBrandsProvider",
     "ControllersProvider",
     "BluetoothBatteryProvider",

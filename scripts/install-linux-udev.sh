@@ -21,6 +21,8 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="3151", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="fefe", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="fdfd", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="fefc", MODE="0660", TAG+="uaccess"
+# RAWM Wireless Mice (Nordic 1915)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1915", MODE="0660", TAG+="uaccess"
 EOF
 
 udevadm control --reload-rules

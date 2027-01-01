@@ -12,6 +12,7 @@ All hardware queries are **strictly read-only** — nothing writes to firmware, 
 - **Glorious**: Model D / D- / O / O- Wireless, Model D 2 / O 2 Pro (1K/4K/8K), Series One / 2 Pro (2.4 GHz & USB-C)
 - **Attack Shark**: X85 / X85 Pro (`3151:4011`, `3151:5006`, `3151:4015`, `3151:5002`, SONiX `0C45:FEFE`), X82 Pro HE, X98, R1 / R3 / R5 Ultra / R6 / R8, X1 / X3 / X3 Pro / X3 Max / X6 / X8 / X11 / X11 Pro / V3 Pro / V6 / G3 Pro
 - **Famous Chinese & Enthusiast Brands**:
+  - **RAWM**: Leviathan V4, ES21 / ES21 Pro / ES21M, ER21 / ER21 Pro, SA-SH01 / SA-SH01 Pro, SA-MH01 / SA-MH01 Pro, G11, and SADES Dagger (2.4 GHz / 4K / 8K receivers & USB-C)
   - **VXE / VGN / ATK**: Dragonfly R1 / R1 SE / R1 Pro / Pro Max, F2 / F2 Ultra+, MAD R, ATK X1 / A9 / F1, VGN V98 / V87 / N75 / V108
   - **MCHOSE**: A5, L7, M7, A7, K7, G3 V2/V3, G7 Pro, K87, K99, G75, X75
   - **AULA**: F75, F75 Max, F87 Pro / V2, F99 / F99 MAX, F108 Pro

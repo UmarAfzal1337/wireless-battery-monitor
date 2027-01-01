@@ -31,6 +31,7 @@ from .protocols import (
     GamingBrandsProvider,
     GloriousMouseProvider,
     LogitechHidppProvider,
+    RawmMouseProvider,
     RazerPeripheralProvider,
 )
 
@@ -42,6 +43,7 @@ KNOWN_VENDOR_HINTS: dict[int, str] = {
     0x0C45: "SONiX / Attack Shark / AJAZZ / AULA",
     0x05AC: "Apple / Shared SONiX",
     0x1D57: "Xenta / Attack Shark / Delux / Inphic",
+    0x1915: "Nordic / RAWM / SADES",
     0x046D: "Logitech (HID++)",
     0x1532: "Razer",
     0x1038: "SteelSeries",
@@ -52,7 +54,7 @@ KNOWN_VENDOR_HINTS: dict[int, str] = {
     0x054C: "Sony PlayStation",
     0x3554: "CompX / VXE / VGN / AULA / LAMZU / Scyrox / Zaopin",
     0x373B: "ATK / VXE",
-    0x373E: "CompX ODM / Attack Shark R5-R8 / Arbiter",
+    0x373E: "CompX ODM / Attack Shark R5-R8 / RAWM Hub 3 / Arbiter",
     0x37B0: "LAMZU",
     0x36A7: "WLmouse",
     0x3837: "MCHOSE",
@@ -104,6 +106,7 @@ class BatteryMonitorService:
         self._logitech = LogitechHidppProvider()
         self._razer = RazerPeripheralProvider()
         self._chinese_oem = ChineseOemProvider()
+        self._rawm = RawmMouseProvider()
         self._gaming_brands = GamingBrandsProvider()
         self._controllers = ControllersProvider()
         self._bluetooth = BluetoothBatteryProvider()
@@ -268,6 +271,7 @@ class BatteryMonitorService:
             ("Logitech HID++", lambda: self._logitech.poll(self.backend)),
             ("Razer", lambda: self._razer.poll(self.backend)),
             ("Chinese & OEM Wireless", lambda: self._chinese_oem.poll(self.backend)),
+            ("RAWM", lambda: self._rawm.poll(self.backend)),
             ("SteelSeries / ASUS / HyperX", lambda: self._gaming_brands.poll(self.backend)),
             ("Controllers", lambda: self._controllers.poll(self.backend)),
         ):
