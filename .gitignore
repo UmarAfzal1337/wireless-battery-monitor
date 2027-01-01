@@ -7,3 +7,8 @@ dist/
 *.egg-info/
 .DS_Store
 Thumbs.db
+*.obj
+native/webview2.zip
+native/webview2_sdk/
+assets/wbm_window.exe
+

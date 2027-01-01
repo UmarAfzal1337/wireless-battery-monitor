@@ -21,6 +21,30 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build native Win32 frameless WebView2 host (wbm_window.exe)
+        run: |
+          $sdkZip = "native/webview2.zip"
+          $sdkDir = "native/webview2_sdk"
+          Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2" -OutFile $sdkZip
+          Expand-Archive -Path $sdkZip -DestinationPath $sdkDir -Force
+          cl /nologo /O2 /EHsc /MT /W3 `
+            /I "$sdkDir/build/native/include" `
+            native/wbm_window.cpp `
+            /link /SUBSYSTEM:WINDOWS `
+            "$sdkDir/build/native/x64/WebView2LoaderStatic.lib" `
+            /OUT:"assets/wbm_window.exe"
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path "assets/wbm_window.exe")) {
+            Write-Error "Failed to compile native/wbm_window.cpp!"
+            exit 1
+          }
+          $wSize = (Get-Item "assets/wbm_window.exe").Length
+          Write-Host "Built assets/wbm_window.exe ($wSize bytes)"
+
       - name: Install dependencies and PyInstaller
         run: |
           python -m pip install --upgrade pip
@@ -39,6 +63,7 @@ jobs:
             --name "WirelessBatteryMonitor" `
             --icon "assets/app.ico" `
             --add-data "assets/app.ico;assets" `
+            --add-binary "assets/wbm_window.exe;assets" `
             --add-data "battery_monitor/web/index.html;battery_monitor/web" `
             --hidden-import "hid" `
             --hidden-import "pystray._win32" `
