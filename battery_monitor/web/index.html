@@ -1256,9 +1256,12 @@
 
   async function applyUpdateNow() {
     const banner = document.getElementById('updateBanner');
+    const oldInstanceId = currentSnapshot && currentSnapshot.instance_id ? currentSnapshot.instance_id : null;
+    const oldVersion = currentSnapshot && currentSnapshot.version ? currentSnapshot.version : null;
+
     banner.className = 'banner';
     banner.style.display = 'flex';
-    banner.innerHTML = `<span><strong>Installing update…</strong> Downloading latest version from GitHub and restarting.</span>`;
+    banner.innerHTML = `<span><strong>Installing update…</strong> Downloading latest version from GitHub (do not close yet).</span>`;
     try {
       const res = await fetch('/api/update/apply', { method: 'POST' });
       const data = await res.json();
@@ -1267,16 +1270,30 @@
         banner.innerHTML = `<span><strong>Update failed:</strong> ${escapeHtml(data.error || 'Unknown error')}</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
         return;
       }
-      banner.innerHTML = `<span><strong>Update installed!</strong> Restarting Wireless Battery Monitor…</span>`;
+      const targetTxt = data.target_version ? ` to v${escapeHtml(data.target_version)}` : '';
+      banner.innerHTML = `<span><strong>Update downloaded!</strong> Closing old version and restarting${targetTxt}…</span>`;
       showToast('Restarting with new version…');
-      setTimeout(() => {
-        const poll = setInterval(async () => {
-          try {
-            const r = await fetch('/api/status', { cache: 'no-store' });
-            if (r.ok) { clearInterval(poll); window.location.href = '/'; }
-          } catch {}
-        }, 900);
-      }, 1600);
+
+      const deadline = Date.now() + 45000;
+      const poll = setInterval(async () => {
+        if (Date.now() > deadline) {
+          clearInterval(poll);
+          banner.className = 'banner warn';
+          banner.innerHTML = `<span><strong>Restart is taking longer than expected.</strong> Relaunch WirelessBatteryMonitor.exe manually if it did not reopen.</span><button class="btn" onclick="location.reload()">Reload</button>`;
+          return;
+        }
+        try {
+          const r = await fetch('/api/status?_t=' + Date.now(), { cache: 'no-store' });
+          if (!r.ok) return;
+          const snap = await r.json();
+          const instanceChanged = oldInstanceId && snap.instance_id && snap.instance_id !== oldInstanceId;
+          const versionChanged = oldVersion && snap.version && snap.version !== oldVersion;
+          if (instanceChanged || versionChanged || (!oldInstanceId && !oldVersion)) {
+            clearInterval(poll);
+            window.location.replace('/?updated=1&_t=' + Date.now());
+          }
+        } catch {}
+      }, 700);
     } catch {
       banner.className = 'banner warn';
       banner.innerHTML = `<span><strong>Update request failed.</strong> Download the latest release from GitHub.</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
@@ -1334,10 +1351,30 @@
   document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
   document.getElementById('resetTaskbarPosBtn').addEventListener('click', resetTaskbarPosition);
 
-  fetch('/api/status').then(r => r.json()).then(renderSnapshot).catch(() => {});
-  if (new URLSearchParams(window.location.search).get('check_update') === '1') {
-    checkForUpdates();
+  const initialParams = new URLSearchParams(window.location.search);
+  const justUpdated = initialParams.get('updated') === '1';
+  const autoCheckUpdate = initialParams.get('check_update') === '1';
+  if (justUpdated || autoCheckUpdate || initialParams.has('_t')) {
     window.history.replaceState({}, '', '/');
+  }
+
+  fetch('/api/status?_t=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.json())
+    .then(snap => {
+      renderSnapshot(snap);
+      if (justUpdated) {
+        const v = snap.version ? `v${snap.version}` : 'the latest version';
+        showToast(`Updated to ${v}!`);
+        const banner = document.getElementById('updateBanner');
+        banner.className = 'banner';
+        banner.style.display = 'flex';
+        banner.innerHTML = `<span><strong>Update complete!</strong> Now running Wireless Battery Monitor <strong>${escapeHtml(v)}</strong>.</span><button class="btn" onclick="hideUpdateBanner()">Dismiss</button>`;
+      }
+    })
+    .catch(() => {});
+
+  if (autoCheckUpdate) {
+    checkForUpdates();
   }
 
   const es = new EventSource('/api/events');

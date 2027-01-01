@@ -240,6 +240,234 @@ def extract_zip_safely(zip_bytes: bytes, dest_dir: Path) -> int:
     return extracted
 
 
+def _ps_quote(value: str) -> str:
+    """Wrap a string in single quotes for PowerShell, escaping embedded single quotes."""
+    return "'" + value.replace("'", "''") + "'"
+
+
+def clean_restart_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return an environment dictionary stripped of PyInstaller/Tk variables from the dying process.
+
+    In PyInstaller --onefile builds, inheriting `_PYI_*`, `_MEIPASS*`, `TCL_LIBRARY`, or `TK_LIBRARY`
+    into a newly launched executable makes the new bootloader point at the deleted temp folder and crash.
+    """
+    env = dict(os.environ if base_env is None else base_env)
+    meipass = str(getattr(sys, "_MEIPASS", "") or "")
+
+    drop_exact = {"_MEIPASS", "_MEIPASS2", "TCL_LIBRARY", "TK_LIBRARY", "PYTHONHOME", "PYTHONPATH"}
+    for key in list(env.keys()):
+        upper = key.upper()
+        if upper in drop_exact or upper.startswith("_PYI_"):
+            env.pop(key, None)
+
+    if meipass:
+        meipass_norm = os.path.normcase(os.path.normpath(meipass))
+        for path_key in ("PATH", "Path"):
+            if path_key in env:
+                parts = env[path_key].split(os.pathsep)
+                filtered = [
+                    p for p in parts
+                    if p and os.path.normcase(os.path.normpath(p)) != meipass_norm
+                ]
+                env[path_key] = os.pathsep.join(filtered)
+    return env
+
+
+def _windows_hidden_creationflags() -> int:
+    """Return valid Windows creationflags for a hidden background child process.
+
+    NOTE: DETACHED_PROCESS and CREATE_NO_WINDOW are mutually exclusive in Win32 CreateProcessW;
+    never combine them or cmd.exe/powershell.exe child processes can fail silently.
+    """
+    return (
+        getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    )
+
+
+def _find_powershell_exe() -> str | None:
+    system_root = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+    default_ps = Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    if default_ps.is_file():
+        return str(default_ps)
+    return shutil.which("powershell.exe") or shutil.which("powershell")
+
+
+def build_windows_ps_updater_script(
+    current_exe: Path,
+    staged_exe: Path,
+    child_pid: int,
+    parent_pid: int,
+    log_file: Path,
+) -> str:
+    """Build a resilient PowerShell helper script that waits/kills old PIDs, swaps the .exe, and relaunches."""
+    target_q = _ps_quote(str(current_exe))
+    staged_q = _ps_quote(str(staged_exe))
+    workdir_q = _ps_quote(str(current_exe.parent))
+    log_q = _ps_quote(str(log_file))
+
+    return "\r\n".join(
+        [
+            "$ErrorActionPreference = 'SilentlyContinue'",
+            f"$targetExe = {target_q}",
+            f"$stagedExe = {staged_q}",
+            f"$workDir   = {workdir_q}",
+            f"$logFile   = {log_q}",
+            f"$childPid  = {int(child_pid)}",
+            f"$parentPid = {int(parent_pid)}",
+            "",
+            "function Write-Log([string]$msg) {",
+            "    try {",
+            "        $dir = Split-Path -Parent $logFile",
+            "        if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }",
+            "        $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff')",
+            '        Add-Content -LiteralPath $logFile -Value "[$ts] $msg" -Encoding UTF8',
+            "    } catch {}",
+            "}",
+            "",
+            'Write-Log "Updater started (childPid=$childPid, parentPid=$parentPid, target=$targetExe)"',
+            "",
+            "# 1. Wait up to 4s for Python child process to exit cleanly, then force-stop if stuck",
+            "for ($i = 0; $i -lt 16; $i++) {",
+            "    if (-not (Get-Process -Id $childPid -ErrorAction SilentlyContinue)) { break }",
+            "    Start-Sleep -Milliseconds 250",
+            "}",
+            "if (Get-Process -Id $childPid -ErrorAction SilentlyContinue) {",
+            '    Write-Log "Force-stopping child PID $childPid"',
+            "    Stop-Process -Id $childPid -Force -ErrorAction SilentlyContinue",
+            "    Start-Sleep -Milliseconds 300",
+            "}",
+            "",
+            "# 2. Wait for PyInstaller onefile parent bootloader (if same executable) to finish cleanup and exit",
+            "if ($parentPid -gt 0 -and $parentPid -ne $childPid) {",
+            "    $parentProc = Get-Process -Id $parentPid -ErrorAction SilentlyContinue",
+            "    if ($parentProc -and $parentProc.Path -and ($parentProc.Path.ToLowerInvariant() -eq $targetExe.ToLowerInvariant())) {",
+            '        Write-Log "Waiting for bootloader PID $parentPid"',
+            "        for ($i = 0; $i -lt 20; $i++) {",
+            "            if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }",
+            "            Start-Sleep -Milliseconds 250",
+            "        }",
+            "        if (Get-Process -Id $parentPid -ErrorAction SilentlyContinue) {",
+            '            Write-Log "Force-stopping bootloader PID $parentPid"',
+            "            Stop-Process -Id $parentPid -Force -ErrorAction SilentlyContinue",
+            "            Start-Sleep -Milliseconds 300",
+            "        }",
+            "    }",
+            "}",
+            "",
+            "# 3. Stop any other lingering instance running from the exact same executable path",
+            "$others = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {",
+            "    $_.Id -ne $PID -and $_.Path -and ($_.Path.ToLowerInvariant() -eq $targetExe.ToLowerInvariant())",
+            "})",
+            "foreach ($p in $others) {",
+            '    Write-Log "Stopping lingering instance PID $($p.Id)"',
+            "    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue",
+            "}",
+            "if ($others.Count -gt 0) { Start-Sleep -Milliseconds 400 }",
+            "",
+            "# 4. Replace target executable with retries (handles bootloader cleanup & AV locks)",
+            "$swapped = $false",
+            "for ($attempt = 1; $attempt -le 40; $attempt++) {",
+            "    if (-not (Test-Path -LiteralPath $stagedExe)) {",
+            "        $swapped = Test-Path -LiteralPath $targetExe",
+            "        break",
+            "    }",
+            "    try {",
+            "        Move-Item -LiteralPath $stagedExe -Destination $targetExe -Force -ErrorAction Stop",
+            "        $swapped = $true",
+            '        Write-Log "Replaced executable via Move-Item on attempt $attempt"',
+            "        break",
+            "    } catch {",
+            "        try {",
+            "            Copy-Item -LiteralPath $stagedExe -Destination $targetExe -Force -ErrorAction Stop",
+            "            Remove-Item -LiteralPath $stagedExe -Force -ErrorAction SilentlyContinue",
+            "            $swapped = $true",
+            '            Write-Log "Replaced executable via Copy-Item on attempt $attempt"',
+            "            break",
+            "        } catch {",
+            "            if ($attempt -eq 1 -or ($attempt % 10) -eq 0) {",
+            '                Write-Log "Swap attempt $attempt failed: $($_.Exception.Message)"',
+            "            }",
+            "        }",
+            "    }",
+            "    Start-Sleep -Milliseconds 500",
+            "}",
+            "",
+            "if (-not $swapped) {",
+            '    Write-Log "ERROR: Could not replace $targetExe after 40 attempts"',
+            "}",
+            "",
+            "# 5. Clear PyInstaller/Tk env vars before launching updated binary",
+            "foreach ($name in @('_MEIPASS', '_MEIPASS2', 'TCL_LIBRARY', 'TK_LIBRARY', 'PYTHONHOME', 'PYTHONPATH')) {",
+            '    Remove-Item "Env:$name" -ErrorAction SilentlyContinue',
+            "}",
+            "Get-ChildItem Env: | Where-Object { $_.Name -like '_PYI_*' } | ForEach-Object {",
+            '    Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue',
+            "}",
+            "",
+            "# 6. Relaunch updated application with --post-update",
+            "Start-Sleep -Milliseconds 300",
+            "if (Test-Path -LiteralPath $targetExe) {",
+            '    Write-Log "Launching updated executable: $targetExe --post-update"',
+            "    try {",
+            "        Start-Process -FilePath $targetExe -ArgumentList '--post-update' -WorkingDirectory $workDir -ErrorAction Stop",
+            '        Write-Log "Launch succeeded"',
+            "    } catch {",
+            '        Write-Log "ERROR launching updated executable: $($_.Exception.Message)"',
+            "    }",
+            "}",
+            "",
+            "Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue",
+            "",
+        ]
+    )
+
+
+def build_windows_bat_updater_script(
+    current_exe: Path,
+    staged_exe: Path,
+    child_pid: int,
+    parent_pid: int,
+) -> str:
+    """Fallback cmd.exe batch updater if PowerShell is unavailable."""
+    return (
+        "@echo off\r\n"
+        "chcp 65001 >NUL\r\n"
+        "setlocal EnableDelayedExpansion\r\n"
+        "set /a waitcount=0\r\n"
+        ":waitloop\r\n"
+        f'tasklist /NH /FO CSV /FI "PID eq {int(child_pid)}" 2>NUL | find /I "{int(child_pid)}" >NUL\r\n'
+        "if not errorlevel 1 (\r\n"
+        "  set /a waitcount+=1\r\n"
+        "  if !waitcount! GEQ 5 (\r\n"
+        f"    taskkill /F /PID {int(child_pid)} >NUL 2>&1\r\n"
+        "  ) else (\r\n"
+        "    ping -n 2 127.0.0.1 >NUL\r\n"
+        "    goto waitloop\r\n"
+        "  )\r\n"
+        ")\r\n"
+        "set /a tries=0\r\n"
+        ":swaploop\r\n"
+        f'move /Y "{staged_exe}" "{current_exe}" >NUL 2>&1\r\n'
+        "if errorlevel 1 (\r\n"
+        "  set /a tries+=1\r\n"
+        "  if !tries! LSS 30 (\r\n"
+        "    ping -n 2 127.0.0.1 >NUL\r\n"
+        "    goto swaploop\r\n"
+        "  )\r\n"
+        ")\r\n"
+        f'start "" /D "{current_exe.parent}" "{current_exe}" --post-update\r\n'
+        'del "%~f0"\r\n'
+    )
+
+
+def _updater_log_path() -> Path:
+    if platform.system() == "Windows":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "WirelessBatteryMonitor" / "updater.log"
+    return Path(tempfile.gettempdir()) / "wbm_updater.log"
+
+
 def _apply_exe_update(fetch_fn: Callable[[str, float], bytes] = _http_get_bytes) -> dict[str, Any]:
     check = _check_exe_release_update(fetch_fn=fetch_fn, timeout=10.0)
     if not check.get("ok"):
@@ -256,38 +484,76 @@ def _apply_exe_update(fetch_fn: Callable[[str, float], bytes] = _http_get_bytes)
         if len(payload) < 500_000 or not payload.startswith(b"MZ"):
             return {"ok": False, "method": "exe", "error": "Downloaded file does not look like a valid Windows executable."}
         staged_exe.write_bytes(payload)
+    except PermissionError:
+        return {
+            "ok": False,
+            "method": "exe",
+            "error": (
+                f"Cannot write to {current_exe.parent}. Move {current_exe.name} to a writable folder "
+                "(like Desktop or Downloads) or run as Administrator."
+            ),
+        }
     except Exception as exc:
         return {"ok": False, "method": "exe", "error": f"Failed to download new executable: {exc}"}
 
-    # Launch a tiny hidden batch helper that waits for this PID to exit, swaps the .exe, and relaunches
-    helper_bat = Path(tempfile.gettempdir()) / f"wbm_update_{os.getpid()}.bat"
-    pid = os.getpid()
-    bat_script = (
-        "@echo off\r\n"
-        f":waitloop\r\n"
-        f'tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL\r\n'
-        "if not errorlevel 1 (\r\n"
-        "  ping -n 2 127.0.0.1 >NUL\r\n"
-        "  goto waitloop\r\n"
-        ")\r\n"
-        f'move /Y "{staged_exe}" "{current_exe}" >NUL\r\n'
-        f'start "" "{current_exe}" --no-open\r\n'
-        'del "%~f0"\r\n'
-    )
-    helper_bat.write_text(bat_script, encoding="utf-8")
+    child_pid = os.getpid()
+    parent_pid = os.getppid()
+    log_file = _updater_log_path()
+    clean_env = clean_restart_env()
 
-    subprocess.Popen(
-        ["cmd.exe", "/c", str(helper_bat)],
-        creationflags=(
-            getattr(subprocess, "DETACHED_PROCESS", 0)
-            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        ),
-    )
+    ps_exe = _find_powershell_exe()
+    if ps_exe:
+        helper_ps1 = Path(tempfile.gettempdir()) / f"wbm_update_{child_pid}.ps1"
+        ps_script = build_windows_ps_updater_script(
+            current_exe=current_exe,
+            staged_exe=staged_exe,
+            child_pid=child_pid,
+            parent_pid=parent_pid,
+            log_file=log_file,
+        )
+        # UTF-8 with BOM so Windows PowerShell 5.1 handles non-ASCII paths properly
+        helper_ps1.write_text(ps_script, encoding="utf-8-sig")
+        cmd = [
+            ps_exe,
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-WindowStyle",
+            "Hidden",
+            "-File",
+            str(helper_ps1),
+        ]
+    else:
+        helper_bat = Path(tempfile.gettempdir()) / f"wbm_update_{child_pid}.bat"
+        bat_script = build_windows_bat_updater_script(
+            current_exe=current_exe,
+            staged_exe=staged_exe,
+            child_pid=child_pid,
+            parent_pid=parent_pid,
+        )
+        helper_bat.write_text(bat_script, encoding="utf-8")
+        cmd = ["cmd.exe", "/c", str(helper_bat)]
+
+    try:
+        subprocess.Popen(
+            cmd,
+            cwd=str(tempfile.gettempdir()),
+            env=clean_env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            creationflags=_windows_hidden_creationflags(),
+        )
+    except Exception as exc:
+        return {"ok": False, "method": "exe", "error": f"Failed to launch update helper: {exc}"}
+
     return {
         "ok": True,
         "method": "exe",
         "self_restarting": True,
+        "target_version": check.get("remote_version"),
         "message": f"Downloaded v{check.get('remote_version')} — replacing executable and restarting.",
     }
 
@@ -344,28 +610,40 @@ def apply_update(
     return {"ok": True, "method": method, "self_restarting": False, "message": message}
 
 
-def spawn_restarted_process(repo_dir: Path | None = None, open_browser: bool = False) -> None:
+def spawn_restarted_process(
+    repo_dir: Path | None = None,
+    open_browser: bool = False,
+    post_update: bool = False,
+) -> None:
     """Launch a fresh copy of Wireless Battery Monitor so the updated code takes over."""
     if getattr(sys, "frozen", False):
         cmd = [sys.executable]
-        if not open_browser:
+        if post_update:
+            cmd.append("--post-update")
+        elif not open_browser:
             cmd.append("--no-open")
         cwd = str(Path(sys.executable).resolve().parent)
     else:
         root = repo_dir or default_repo_dir()
         cmd = [sys.executable, "-m", "battery_monitor"]
-        if open_browser:
+        if post_update:
+            cmd.append("--post-update")
+        elif open_browser:
             cmd.append("--open")
         cwd = str(root)
 
-    kwargs: dict[str, Any] = {"cwd": cwd}
+    kwargs: dict[str, Any] = {
+        "cwd": cwd,
+        "env": clean_restart_env(),
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "close_fds": True,
+    }
     if platform.system() == "Windows":
-        kwargs["creationflags"] = (
-            getattr(subprocess, "DETACHED_PROCESS", 0)
-            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        )
+        kwargs["creationflags"] = _windows_hidden_creationflags()
     else:
         kwargs["start_new_session"] = True
 
     subprocess.Popen(cmd, **kwargs)
+

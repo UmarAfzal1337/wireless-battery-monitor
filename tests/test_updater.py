@@ -112,6 +112,92 @@ class TestUpdater(unittest.TestCase):
             self.assertFalse((dest / ".venv" / "should_skip.txt").exists())
             self.assertFalse((dest.parent / "evil.txt").exists())
 
+    def test_clean_restart_env_strips_pyinstaller_and_tk_vars(self) -> None:
+        from battery_monitor.updater import clean_restart_env
+
+        dirty = {
+            "PATH": r"C:\Windows\System32",
+            "_PYI_PARENT_PROCESS_LEVEL": "1",
+            "_PYI_APPLICATION_HOME_DIR": r"C:\Temp\_MEI123",
+            "_PYI_ARCHIVE_FILE": r"C:\App\WirelessBatteryMonitor.exe",
+            "_MEIPASS2": r"C:\Temp\_MEI123",
+            "TCL_LIBRARY": r"C:\Temp\_MEI123\tcl",
+            "TK_LIBRARY": r"C:\Temp\_MEI123\tk",
+            "PYTHONHOME": r"C:\Temp\_MEI123",
+            "KEEP_ME": "yes",
+        }
+        cleaned = clean_restart_env(dirty)
+        self.assertEqual(cleaned.get("KEEP_ME"), "yes")
+        self.assertIn("PATH", cleaned)
+        for bad in (
+            "_PYI_PARENT_PROCESS_LEVEL",
+            "_PYI_APPLICATION_HOME_DIR",
+            "_PYI_ARCHIVE_FILE",
+            "_MEIPASS2",
+            "TCL_LIBRARY",
+            "TK_LIBRARY",
+            "PYTHONHOME",
+        ):
+            self.assertNotIn(bad, cleaned)
+
+    def test_windows_ps_updater_script_handles_spaces_quotes_and_bootloader(self) -> None:
+        from battery_monitor.updater import build_windows_ps_updater_script
+
+        script = build_windows_ps_updater_script(
+            current_exe=Path(r"C:\Users\O'Connor\Desktop\WirelessBatteryMonitor.exe"),
+            staged_exe=Path(r"C:\Users\O'Connor\Desktop\WirelessBatteryMonitor.exe.new"),
+            child_pid=4321,
+            parent_pid=4300,
+            log_file=Path(r"C:\Users\O'Connor\AppData\Local\WirelessBatteryMonitor\updater.log"),
+        )
+        # Single quotes inside paths must be PowerShell-escaped as ''
+        self.assertIn("O''Connor", script)
+        self.assertIn("$childPid  = 4321", script)
+        self.assertIn("$parentPid = 4300", script)
+        self.assertIn("Stop-Process -Id $childPid -Force", script)
+        self.assertIn("Stop-Process -Id $parentPid -Force", script)
+        self.assertIn("Move-Item -LiteralPath $stagedExe -Destination $targetExe -Force", script)
+        self.assertIn("ArgumentList '--post-update'", script)
+        self.assertIn("Remove-Item \"Env:$($_.Name)\"", script)
+
+    def test_windows_bat_updater_script_retries_and_uses_post_update(self) -> None:
+        from battery_monitor.updater import build_windows_bat_updater_script
+
+        script = build_windows_bat_updater_script(
+            current_exe=Path(r"C:\Apps\WirelessBatteryMonitor.exe"),
+            staged_exe=Path(r"C:\Apps\WirelessBatteryMonitor.exe.new"),
+            child_pid=2222,
+            parent_pid=2200,
+        )
+        self.assertIn("taskkill /F /PID 2222", script)
+        self.assertIn(":swaploop", script)
+        self.assertIn("--post-update", script)
+
+    def test_windows_creationflags_never_combines_detached_and_no_window(self) -> None:
+        import subprocess
+        from battery_monitor.updater import _windows_hidden_creationflags
+
+        flags = _windows_hidden_creationflags()
+        detached = getattr(subprocess, "DETACHED_PROCESS", 0)
+        no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if detached and no_window:
+            self.assertFalse((flags & detached) and (flags & no_window))
+
+    def test_monitor_snapshot_has_instance_id_and_stop_unblocks_sse(self) -> None:
+        from battery_monitor.monitor import BatteryMonitorService
+
+        with tempfile.TemporaryDirectory() as tmp:
+            svc1 = BatteryMonitorService(data_dir=Path(tmp), demo_mode=True)
+            svc2 = BatteryMonitorService(data_dir=Path(tmp), demo_mode=True)
+            snap1 = svc1.get_snapshot()
+            snap2 = svc2.get_snapshot()
+            self.assertTrue(snap1.get("instance_id"))
+            self.assertNotEqual(snap1["instance_id"], snap2["instance_id"])
+
+            q = svc1.subscribe()
+            svc1.stop()
+            self.assertIsNone(q.get(timeout=1.0))
+
 
 if __name__ == "__main__":
     unittest.main()

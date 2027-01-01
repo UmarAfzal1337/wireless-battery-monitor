@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import platform
 import signal
 import sys
+import threading
 import time
 
 from . import __version__
@@ -67,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-taskbar", action="store_true", help="Disable the Windows taskbar battery text overlay")
     parser.add_argument("--open", dest="open_browser", action="store_true", help="Open the dashboard automatically on startup")
     parser.add_argument("--no-open", dest="no_open", action="store_true", help="Do not open the dashboard automatically on startup")
+    parser.add_argument("--post-update", dest="post_update", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--port", type=int, default=None, help="Local dashboard port (default: 47821)")
     parser.add_argument("--interval", type=int, default=None, help="Polling interval in seconds (default: 15)")
     return parser
@@ -113,31 +116,76 @@ def main(argv: list[str] | None = None) -> int:
                 tray_ref[0].stop()  # type: ignore[attr-defined]
             except Exception:
                 pass
-        server.stop()
-        service.stop()
+        try:
+            server.stop()
+        except Exception:
+            pass
+        try:
+            service.stop()
+        except Exception:
+            pass
+
+    def _shutdown_and_exit() -> None:
+        """Guarantee prompt process exit during in-app .exe self-update or /api/shutdown."""
+        watchdog = threading.Timer(2.5, os._exit, args=(0,))
+        watchdog.daemon = True
+        watchdog.start()
+        _shutdown()
+        time.sleep(0.15)
+        os._exit(0)
 
     def _restart() -> None:
         from .updater import spawn_restarted_process
 
+        watchdog = threading.Timer(3.5, os._exit, args=(0,))
+        watchdog.daemon = True
+        watchdog.start()
         _shutdown()
-        time.sleep(0.4)
-        spawn_restarted_process(open_browser=False)
+        time.sleep(0.25)
+        spawn_restarted_process(post_update=True)
+        os._exit(0)
 
-    server = LocalDashboardServer(service, port=port, on_shutdown_request=_shutdown, on_restart_request=_restart)
-    try:
-        url = server.start()
-    except OSError:
-        # Another instance is already running on this port — bring up its dashboard and exit cleanly
-        service.stop()
-        if not args.no_open:
-            open_app_window(f"http://127.0.0.1:{port}")
-        return 0
+    server = LocalDashboardServer(
+        service,
+        port=port,
+        on_shutdown_request=_shutdown,
+        on_restart_request=_restart,
+        on_update_exit=_shutdown_and_exit,
+    )
 
+    # When launched right after an update, retry port binding briefly while Windows releases the old socket
+    bind_attempts = 16 if args.post_update else 1
+    url: str | None = None
+    for attempt in range(bind_attempts):
+        try:
+            url = server.start()
+            break
+        except OSError:
+            if attempt + 1 < bind_attempts:
+                time.sleep(0.25)
+            else:
+                # Another instance is already running on this port — bring up its dashboard and exit cleanly
+                service.stop()
+                if not args.no_open:
+                    open_app_window(f"http://127.0.0.1:{port}")
+                return 0
+
+    assert url is not None
     print(f"Wireless Battery Monitor v{__version__} running locally at {url}")
 
-    should_open = (args.open_browser or bool(getattr(sys, "frozen", False))) and not args.no_open
-    if should_open:
-        open_app_window(url)
+    if args.post_update and not args.no_open:
+        # If the user still had the app window open, it auto-reloads onto this new instance within ~1s.
+        # If it was closed (or did not reload), automatically open a fresh updated app window.
+        def _ensure_post_update_window(target_url: str = url) -> None:
+            time.sleep(2.2)
+            if not shutting_down["flag"] and not server.has_served_dashboard():
+                open_app_window(f"{target_url}/?updated=1")
+
+        threading.Thread(target=_ensure_post_update_window, name="post-update-window", daemon=True).start()
+    else:
+        should_open = (args.open_browser or bool(getattr(sys, "frozen", False))) and not args.no_open
+        if should_open:
+            open_app_window(url)
 
     signal.signal(signal.SIGINT, lambda *_: (_shutdown(), sys.exit(0)))
     if hasattr(signal, "SIGTERM"):

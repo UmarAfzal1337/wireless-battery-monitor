@@ -8,6 +8,7 @@ import platform
 import queue
 import threading
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -91,6 +92,7 @@ class BatteryMonitorService:
         notify_fn: Callable[[str, str, bool], bool] = send_desktop_notification,
         config: AppConfig | None = None,
     ) -> None:
+        self.instance_id: str = uuid.uuid4().hex[:12]
         self.backend: HidBackend = backend or SystemHidBackend()
         self.data_dir: Path = data_dir or default_data_dir()
         self.demo_mode = demo_mode
@@ -215,8 +217,17 @@ class BatteryMonitorService:
     def stop(self) -> None:
         self._stop_event.set()
         self._wake_event.set()
+        with self._lock:
+            subscribers = list(self._subscribers)
+        for q in subscribers:
+            try:
+                if q.full():
+                    q.get_nowait()
+                q.put_nowait(None)  # type: ignore[arg-type]
+            except Exception:
+                pass
         if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=3.0)
+            self._thread.join(timeout=1.5)
 
     def trigger_refresh(self) -> dict[str, Any]:
         self.poll_once()
@@ -476,6 +487,7 @@ class BatteryMonitorService:
             }
             return {
                 "version": __version__,
+                "instance_id": self.instance_id,
                 "demo_mode": self.demo_mode,
                 "hid_available": self.backend.available,
                 "hid_error": self.backend.error_message,

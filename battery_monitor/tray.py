@@ -204,10 +204,10 @@ class TrayController:
         try:
             while not self._stop_event.is_set():
                 try:
-                    sub.get(timeout=2.0)
+                    msg = sub.get(timeout=2.0)
                 except Exception:
                     continue
-                if self._icon is None:
+                if msg is None or self._icon is None or self._stop_event.is_set():
                     break
                 lowest, charging, tooltip = summarize_for_tray(self._monitor.get_readings())
                 self._icon.icon = render_tray_icon(lowest, charging)

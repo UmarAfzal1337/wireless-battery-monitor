@@ -31,12 +31,15 @@ class LocalDashboardServer:
         port: int = 47821,
         on_shutdown_request: Callable[[], None] | None = None,
         on_restart_request: Callable[[], None] | None = None,
+        on_update_exit: Callable[[], None] | None = None,
     ) -> None:
         self.monitor = monitor
         self.host = host
         self.port = port
         self._on_shutdown_request = on_shutdown_request
         self._on_restart_request = on_restart_request
+        self._on_update_exit = on_update_exit or on_shutdown_request
+        self._dashboard_served = threading.Event()
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -45,10 +48,16 @@ class LocalDashboardServer:
         actual_port = self._httpd.server_address[1] if self._httpd else self.port
         return f"http://{self.host}:{actual_port}"
 
+    def has_served_dashboard(self) -> bool:
+        """Return True if a browser/app window has loaded the dashboard HTML from this server instance."""
+        return self._dashboard_served.is_set()
+
     def start(self) -> str:
         monitor = self.monitor
         on_shutdown_request = self._on_shutdown_request
         on_restart_request = self._on_restart_request
+        on_update_exit = self._on_update_exit
+        dashboard_served = self._dashboard_served
         index_html_path = WEB_DIR / "index.html"
         favicon_path = ASSETS_DIR / "app.ico"
 
@@ -66,6 +75,7 @@ class LocalDashboardServer:
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
+                self.wfile.flush()
 
             def _read_json_body(self) -> dict[str, Any]:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -84,12 +94,14 @@ class LocalDashboardServer:
                     except FileNotFoundError:
                         self.send_error(HTTPStatus.NOT_FOUND, "Dashboard UI missing")
                         return
+                    dashboard_served.set()
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(html)))
-                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
                     self.end_headers()
                     self.wfile.write(html)
+                    self.wfile.flush()
                     return
 
                 if path == "/favicon.ico":
@@ -160,15 +172,17 @@ class LocalDashboardServer:
                     result = apply_update()
                     self._send_json(result, status=HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST)
                     if result.get("ok"):
-                        if result.get("self_restarting") and on_shutdown_request:
-                            threading.Timer(0.6, on_shutdown_request).start()
+                        if result.get("self_restarting") and on_update_exit:
+                            threading.Timer(0.35, on_update_exit).start()
                         elif on_restart_request:
-                            threading.Timer(0.6, on_restart_request).start()
+                            threading.Timer(0.35, on_restart_request).start()
                     return
 
                 if path == "/api/shutdown":
                     self._send_json({"ok": True})
-                    if on_shutdown_request:
+                    if on_update_exit:
+                        threading.Timer(0.15, on_update_exit).start()
+                    elif on_shutdown_request:
                         threading.Thread(target=on_shutdown_request, daemon=True).start()
                     return
 
@@ -190,6 +204,8 @@ class LocalDashboardServer:
                     while True:
                         try:
                             payload = sub.get(timeout=15.0)
+                            if payload is None:
+                                break
                             chunk = f"data: {json.dumps(payload)}\n\n".encode("utf-8")
                         except queue.Empty:
                             chunk = b": keepalive\n\n"

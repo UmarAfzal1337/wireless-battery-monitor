@@ -325,12 +325,9 @@ class TaskbarOverlay:
         self._last_render_key: str = ""
 
     def stop(self) -> None:
+        # Only set the thread-safe event; the main Tk thread checks it every 150ms and exits cleanly
+        # without risking a Windows Tcl cross-thread deadlock.
         self._stop_event.set()
-        if self._root is not None:
-            try:
-                self._root.after(0, self._root.quit)
-            except Exception:
-                pass
 
     def run_blocking(self) -> None:
         if platform.system() != "Windows":
@@ -538,7 +535,17 @@ class TaskbarOverlay:
 
             root.after(1000, _render)
 
+        def _check_stop() -> None:
+            if self._stop_event.is_set():
+                try:
+                    root.quit()
+                except Exception:
+                    pass
+                return
+            root.after(150, _check_stop)
+
         root.after(100, _render)
+        root.after(150, _check_stop)
         try:
             root.mainloop()
         finally:
