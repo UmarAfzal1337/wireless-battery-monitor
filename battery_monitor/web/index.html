@@ -247,6 +247,75 @@
     --scroll-thumb-hover: rgba(22, 163, 74, 0.58);
   }
 
+  [data-theme="crimson-empress"] {
+    color-scheme: dark;
+    --bg-gradient: linear-gradient(150deg, #12070c 0%, #260b16 55%, #160910 100%);
+    --surface: rgba(24, 9, 16, 0.72);
+    --surface-2: rgba(42, 14, 25, 0.8);
+    --nav-bg: rgba(18, 7, 13, 0.74);
+    --card-bg: linear-gradient(180deg, rgba(36, 12, 22, 0.78), rgba(16, 6, 11, 0.86));
+    --border: rgba(244, 63, 94, 0.28);
+    --border-hi: rgba(251, 191, 36, 0.56);
+    --text: #fff1f2;
+    --muted: #fda4af;
+    --accent-1: #e11d48;
+    --accent-2: #f59e0b;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #fb7185;
+    --blue: #38bdf8;
+    --tag-bg: rgba(22, 7, 14, 0.76);
+    --input-bg: rgba(20, 7, 13, 0.86);
+    --scroll-thumb: rgba(244, 63, 94, 0.34);
+    --scroll-thumb-hover: rgba(251, 191, 36, 0.72);
+  }
+
+  [data-theme="violet-tempest"] {
+    color-scheme: dark;
+    --bg-gradient: linear-gradient(150deg, #0d091d 0%, #221340 55%, #130b29 100%);
+    --surface: rgba(18, 12, 38, 0.72);
+    --surface-2: rgba(33, 21, 66, 0.8);
+    --nav-bg: rgba(13, 9, 29, 0.74);
+    --card-bg: linear-gradient(180deg, rgba(31, 19, 62, 0.78), rgba(14, 9, 32, 0.86));
+    --border: rgba(167, 139, 250, 0.28);
+    --border-hi: rgba(192, 132, 252, 0.58);
+    --text: #f5f3ff;
+    --muted: #c4b5fd;
+    --accent-1: #a855f7;
+    --accent-2: #6366f1;
+    --green: #4ade80;
+    --amber: #fde047;
+    --red: #fb7185;
+    --blue: #60a5fa;
+    --tag-bg: rgba(15, 10, 34, 0.76);
+    --input-bg: rgba(15, 10, 34, 0.86);
+    --scroll-thumb: rgba(167, 139, 250, 0.34);
+    --scroll-thumb-hover: rgba(192, 132, 252, 0.74);
+  }
+
+  [data-theme="neon-netrunner"] {
+    color-scheme: dark;
+    --bg-gradient: linear-gradient(150deg, #070b17 0%, #111834 55%, #0a081d 100%);
+    --surface: rgba(11, 18, 36, 0.72);
+    --surface-2: rgba(18, 28, 54, 0.8);
+    --nav-bg: rgba(8, 13, 28, 0.74);
+    --card-bg: linear-gradient(180deg, rgba(16, 26, 52, 0.78), rgba(8, 13, 28, 0.86));
+    --border: rgba(34, 211, 238, 0.28);
+    --border-hi: rgba(236, 72, 153, 0.56);
+    --text: #ecfeff;
+    --muted: #a5f3fc;
+    --accent-1: #06b6d4;
+    --accent-2: #ec4899;
+    --green: #2dd4bf;
+    --amber: #facc15;
+    --red: #f43f5e;
+    --blue: #22d3ee;
+    --tag-bg: rgba(8, 13, 28, 0.76);
+    --input-bg: rgba(8, 13, 28, 0.86);
+    --scroll-thumb: rgba(34, 211, 238, 0.34);
+    --scroll-thumb-hover: rgba(236, 72, 153, 0.74);
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   html, body {
@@ -263,6 +332,27 @@
     position: relative;
     transition: color 0.25s ease;
     -webkit-font-smoothing: antialiased;
+  }
+
+  #themeWallpaper {
+    position: fixed;
+    inset: 0;
+    background-size: cover;
+    background-position: right center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: opacity 0.35s ease;
+  }
+  #themeWallpaper.visible {
+    opacity: 1;
+  }
+  #themeWallpaper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(95deg, rgba(6, 9, 18, 0.76) 0%, rgba(6, 9, 18, 0.48) 55%, rgba(6, 9, 18, 0.28) 100%);
   }
 
   #themeCanvas {
@@ -840,6 +930,7 @@
 </style>
 </head>
 <body>
+<div id="themeWallpaper" aria-hidden="true"></div>
 <canvas id="themeCanvas" aria-hidden="true"></canvas>
 
 <div class="app-shell">
@@ -943,6 +1034,22 @@
 
     <div class="theme-group-title">Animated Anime Themes</div>
     <div class="theme-grid" id="themeGridAnime"></div>
+
+    <div class="theme-group-title">Anime Character Artwork (SFW)</div>
+    <div class="theme-grid" id="themeGridCharacters"></div>
+
+    <div class="theme-group-title">Custom Background Wallpaper</div>
+    <div class="toggle-row" style="margin-top:8px;">
+      <div>
+        <span>Your Own Wallpaper Image</span>
+        <small id="customWallpaperStatus">Use any PNG, JPG, or WebP from your PC as the app background (saved locally).</small>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input type="file" id="wallpaperFileInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
+        <button class="btn btn-primary" id="chooseWallpaperBtn" type="button">Choose Image…</button>
+        <button class="btn" id="clearWallpaperBtn" type="button" style="display:none;">Remove</button>
+      </div>
+    </div>
   </section>
 
   <!-- HID Scanner Tab -->
@@ -1000,6 +1107,14 @@
 
     <div class="toggle-row">
       <div>
+        <span>Start Automatically with Windows</span>
+        <small>Launch quietly in the system tray &amp; taskbar when you sign in to Windows (no admin permission required)</small>
+      </div>
+      <input type="checkbox" id="startWithWindows" style="width:20px; height:20px; accent-color:var(--accent-1);" />
+    </div>
+
+    <div class="toggle-row">
+      <div>
         <span>Windows Taskbar Battery Text</span>
         <small>Display compact battery text directly beside the Windows clock &amp; date (drag left/right to position)</small>
       </div>
@@ -1046,10 +1161,15 @@
     { id: 'cyberpunk', group: 'anime',    name: 'Cyberpunk Neo-Tokyo',desc: 'Neon cyan & magenta rain', icon: '🌃', metaColor: '#090414', swatch: 'linear-gradient(135deg, #090414, #ec4899, #06b6d4)' },
     { id: 'shonen',    group: 'anime',    name: 'Shonen Flame',       desc: 'Rising crimson battle embers', icon: '🔥', metaColor: '#12090a', swatch: 'linear-gradient(135deg, #12090a, #7f1d1d, #f97316)' },
     { id: 'meadow',    group: 'anime',    name: 'Studio Meadow',      desc: 'Sunlit Ghibli sky & wisps', icon: '🍃', metaColor: '#bae6fd', swatch: 'linear-gradient(135deg, #7dd3fc, #dcfce7, #16a34a)' },
+    { id: 'crimson-empress', group: 'characters', name: 'Crimson Empress', desc: 'Moonlit crimson noblewoman & gold embers', icon: '🌹', metaColor: '#12070c', wallpaper: '/themes/crimson-empress.jpg', swatch: "url('/themes/crimson-empress.jpg') center/cover no-repeat" },
+    { id: 'violet-tempest',  group: 'characters', name: 'Violet Tempest',  desc: 'Twilight shrine priestess & violet petals', icon: '⚡', metaColor: '#0d091d', wallpaper: '/themes/violet-tempest.jpg',  swatch: "url('/themes/violet-tempest.jpg') center/cover no-repeat" },
+    { id: 'neon-netrunner',  group: 'characters', name: 'Neon Netrunner',  desc: 'Silver-haired cyberpunk rooftop & rain',   icon: '🎧', metaColor: '#070b17', wallpaper: '/themes/neon-netrunner.jpg',  swatch: "url('/themes/neon-netrunner.jpg') center/cover no-repeat" },
   ];
 
   let currentSnapshot = null;
   let activeTheme = 'obsidian';
+  let hasCustomWallpaper = false;
+  let wallpaperVersion = 0;
 
   // ==================== Animated Weather & Anime Canvas Engine ====================
   const canvas = document.getElementById('themeCanvas');
@@ -1067,7 +1187,11 @@
   function seedParticles(theme) {
     particles = [];
     const w = canvas.width, h = canvas.height;
-    const countMap = { rain: 110, cyberpunk: 85, snowfall: 80, sakura: 42, shonen: 60, sunset: 36, meadow: 34, aurora: 0, obsidian: 0, arctic: 0 };
+    const countMap = {
+      rain: 110, cyberpunk: 85, snowfall: 80, sakura: 42, shonen: 60, sunset: 36, meadow: 34,
+      'crimson-empress': 36, 'violet-tempest': 30, 'neon-netrunner': 55,
+      aurora: 0, obsidian: 0, arctic: 0,
+    };
     const n = countMap[theme] || 0;
     for (let i = 0; i < n; i++) {
       particles.push({
@@ -1116,15 +1240,15 @@
     if (particles.length === 0) return;
 
     for (const p of particles) {
-      if (activeTheme === 'rain' || activeTheme === 'cyberpunk') {
-        const speed = activeTheme === 'cyberpunk' ? 9 : 11;
+      if (activeTheme === 'rain' || activeTheme === 'cyberpunk' || activeTheme === 'neon-netrunner') {
+        const speed = activeTheme === 'rain' ? 11 : 8;
         p.x -= 2.2;
         p.y += speed + p.vy * 3;
         if (p.y > h + 20) { p.y = -20; p.x = Math.random() * (w + 120); }
         if (p.x < -20) p.x = w + 20;
-        ctx.strokeStyle = activeTheme === 'cyberpunk'
-          ? (p.hue > 0.5 ? `rgba(236,72,153,${p.alpha * 0.55})` : `rgba(34,211,238,${p.alpha * 0.6})`)
-          : `rgba(186,230,253,${p.alpha * 0.45})`;
+        ctx.strokeStyle = activeTheme === 'rain'
+          ? `rgba(186,230,253,${p.alpha * 0.45})`
+          : (p.hue > 0.5 ? `rgba(236,72,153,${p.alpha * 0.5})` : `rgba(34,211,238,${p.alpha * 0.55})`);
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -1138,7 +1262,7 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r * 0.75, 0, Math.PI * 2);
         ctx.fill();
-      } else if (activeTheme === 'sakura') {
+      } else if (activeTheme === 'sakura' || activeTheme === 'violet-tempest') {
         p.x += 0.6 + Math.sin(animTick * 1.4 + p.rot) * 0.9;
         p.y += 0.75 + p.vy * 0.45;
         p.rot += p.vrot;
@@ -1147,16 +1271,20 @@
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
-        ctx.fillStyle = p.hue > 0.5 ? `rgba(249,168,212,${p.alpha * 0.78})` : `rgba(244,114,182,${p.alpha * 0.65})`;
+        ctx.fillStyle = activeTheme === 'violet-tempest'
+          ? (p.hue > 0.45 ? `rgba(192,132,252,${p.alpha * 0.7})` : `rgba(216,180,254,${p.alpha * 0.6})`)
+          : (p.hue > 0.5 ? `rgba(249,168,212,${p.alpha * 0.78})` : `rgba(244,114,182,${p.alpha * 0.65})`);
         ctx.beginPath();
         ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.78, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-      } else if (activeTheme === 'shonen') {
+      } else if (activeTheme === 'shonen' || activeTheme === 'crimson-empress') {
         p.x += Math.sin(animTick * 2 + p.rot) * 0.8;
         p.y -= 1.1 + p.vy * 0.9;
         if (p.y < -15) { p.y = h + 15; p.x = Math.random() * w; }
-        ctx.fillStyle = p.hue > 0.45 ? `rgba(249,115,22,${p.alpha * 0.85})` : `rgba(250,204,21,${p.alpha * 0.75})`;
+        ctx.fillStyle = activeTheme === 'crimson-empress'
+          ? (p.hue > 0.45 ? `rgba(251,191,36,${p.alpha * 0.78})` : `rgba(244,63,94,${p.alpha * 0.72})`)
+          : (p.hue > 0.45 ? `rgba(249,115,22,${p.alpha * 0.85})` : `rgba(250,204,21,${p.alpha * 0.75})`);
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r * 0.65, 0, Math.PI * 2);
         ctx.fill();
@@ -1178,6 +1306,31 @@
 
   const nativeWebView = (window.chrome && window.chrome.webview) ? window.chrome.webview : null;
 
+  function updateWallpaperLayer() {
+    const el = document.getElementById('themeWallpaper');
+    const clearBtn = document.getElementById('clearWallpaperBtn');
+    const statusEl = document.getElementById('customWallpaperStatus');
+    const themeObj = THEMES.find(t => t.id === activeTheme) || THEMES[0];
+    if (hasCustomWallpaper) {
+      el.style.backgroundImage = `url('/api/wallpaper?v=${wallpaperVersion}')`;
+      el.style.backgroundPosition = 'center center';
+      el.classList.add('visible');
+      if (clearBtn) clearBtn.style.display = 'inline-flex';
+      if (statusEl) statusEl.textContent = 'Custom wallpaper active — click Remove to return to theme background.';
+    } else if (themeObj && themeObj.wallpaper) {
+      el.style.backgroundImage = `url('${themeObj.wallpaper}')`;
+      el.style.backgroundPosition = 'right center';
+      el.classList.add('visible');
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (statusEl) statusEl.textContent = 'Use any PNG, JPG, or WebP from your PC as the app background (saved locally).';
+    } else {
+      el.classList.remove('visible');
+      el.style.backgroundImage = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (statusEl) statusEl.textContent = 'Use any PNG, JPG, or WebP from your PC as the app background (saved locally).';
+    }
+  }
+
   function applyTheme(themeId, persist = false) {
     const themeObj = THEMES.find(t => t.id === themeId) || THEMES[0];
     themeId = themeObj.id;
@@ -1193,6 +1346,7 @@
       document.documentElement.setAttribute('data-theme', themeId);
       seedParticles(themeId);
     }
+    updateWallpaperLayer();
     document.querySelectorAll('.theme-card').forEach(el => {
       el.classList.toggle('active', el.dataset.themeId === themeId);
     });
@@ -1206,13 +1360,19 @@
   }
 
   function renderThemePicker() {
-    const groups = { hardware: 'themeGridHardware', weather: 'themeGridWeather', anime: 'themeGridAnime' };
+    const groups = {
+      hardware: 'themeGridHardware',
+      weather: 'themeGridWeather',
+      anime: 'themeGridAnime',
+      characters: 'themeGridCharacters',
+    };
     for (const [grp, elId] of Object.entries(groups)) {
       const container = document.getElementById(elId);
+      if (!container) continue;
       container.innerHTML = THEMES.filter(t => t.group === grp).map(t => `
         <button class="theme-card ${t.id === activeTheme ? 'active' : ''}" data-theme-id="${t.id}" onclick="applyTheme('${t.id}', true)">
           <div class="theme-swatch" style="background:${t.swatch};">
-            <span>${t.icon}</span>
+            <span>${t.wallpaper ? '' : t.icon}</span>
           </div>
           <div class="theme-name">${t.name}</div>
           <div class="theme-desc">${t.desc}</div>
@@ -1363,6 +1523,11 @@
 
   function renderSnapshot(snap) {
     currentSnapshot = snap;
+    if (typeof snap.has_custom_wallpaper === 'boolean' && snap.has_custom_wallpaper !== hasCustomWallpaper) {
+      hasCustomWallpaper = snap.has_custom_wallpaper;
+      wallpaperVersion += 1;
+      updateWallpaperLayer();
+    }
     if (snap.config && snap.config.theme) {
       applyTheme(snap.config.theme, false);
     }
@@ -1403,6 +1568,7 @@
       document.getElementById('cooldownMin').value = snap.config.notify_cooldown_min;
       document.getElementById('notifEnabled').checked = !!snap.config.notifications_enabled;
       document.getElementById('btEnabled').checked = !!snap.config.enable_bluetooth;
+      document.getElementById('startWithWindows').checked = !!snap.config.start_with_windows;
       document.getElementById('taskbarEnabled').checked = snap.config.taskbar_enabled !== false;
       document.getElementById('taskbarLayout').value = snap.config.taskbar_layout || 'stacked';
       document.getElementById('taskbarColorMode').value = snap.config.taskbar_color_mode || 'colored';
@@ -1539,6 +1705,7 @@
       notify_cooldown_min: Number(document.getElementById('cooldownMin').value),
       notifications_enabled: document.getElementById('notifEnabled').checked,
       enable_bluetooth: document.getElementById('btEnabled').checked,
+      start_with_windows: document.getElementById('startWithWindows').checked,
       taskbar_enabled: document.getElementById('taskbarEnabled').checked,
       taskbar_layout: document.getElementById('taskbarLayout').value,
       taskbar_color_mode: document.getElementById('taskbarColorMode').value,
@@ -1555,6 +1722,54 @@
       showToast('Failed to save settings');
     }
   }
+
+  document.getElementById('chooseWallpaperBtn').addEventListener('click', () => {
+    document.getElementById('wallpaperFileInput').click();
+  });
+
+  document.getElementById('wallpaperFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image too large (max 10 MB)');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/wallpaper', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data_url: reader.result }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          hasCustomWallpaper = true;
+          wallpaperVersion += 1;
+          updateWallpaperLayer();
+          showToast('Custom wallpaper applied');
+        } else {
+          showToast(data.error || 'Could not apply wallpaper');
+        }
+      } catch {
+        showToast('Failed to upload wallpaper');
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('clearWallpaperBtn').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/wallpaper', { method: 'DELETE' });
+      if (res.ok) {
+        hasCustomWallpaper = false;
+        wallpaperVersion += 1;
+        updateWallpaperLayer();
+        showToast('Custom wallpaper removed');
+      }
+    } catch {}
+  });
 
   async function resetTaskbarPosition() {
     try {

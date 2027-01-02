@@ -65,6 +65,7 @@ jobs:
             --add-data "assets/app.ico;assets" `
             --add-binary "assets/wbm_window.exe;assets" `
             --add-data "battery_monitor/web/index.html;battery_monitor/web" `
+            --add-data "battery_monitor/web/themes;battery_monitor/web/themes" `
             --hidden-import "hid" `
             --hidden-import "pystray._win32" `
             --hidden-import "PIL._tkinter_finder" `

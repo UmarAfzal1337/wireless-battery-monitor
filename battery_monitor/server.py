@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import platform
 import queue
@@ -18,7 +19,23 @@ from .updater import apply_update, check_for_updates
 
 _BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 WEB_DIR = _BUNDLE_ROOT / "battery_monitor" / "web"
+THEMES_DIR = WEB_DIR / "themes"
 ASSETS_DIR = _BUNDLE_ROOT / "assets"
+MAX_WALLPAPER_BYTES = 10 * 1024 * 1024
+
+
+def _detect_image_mime(data: bytes) -> str | None:
+    if len(data) < 12:
+        return None
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    return None
 
 
 class LocalDashboardServer:
@@ -132,6 +149,37 @@ class LocalDashboardServer:
                     )
                     return
 
+                if path.startswith("/themes/"):
+                    fname = path[len("/themes/") :]
+                    if "/" not in fname and "\\" not in fname and ".." not in fname:
+                        target = THEMES_DIR / fname
+                        if target.is_file() and target.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                            data = target.read_bytes()
+                            mime = _detect_image_mime(data) or "image/jpeg"
+                            self.send_response(HTTPStatus.OK)
+                            self.send_header("Content-Type", mime)
+                            self.send_header("Content-Length", str(len(data)))
+                            self.send_header("Cache-Control", "public, max-age=86400")
+                            self.end_headers()
+                            self.wfile.write(data)
+                            return
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+
+                if path == "/api/wallpaper":
+                    if monitor.has_custom_wallpaper:
+                        data = monitor.custom_wallpaper_path.read_bytes()
+                        mime = _detect_image_mime(data) or "image/jpeg"
+                        self.send_response(HTTPStatus.OK)
+                        self.send_header("Content-Type", mime)
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+
                 if path == "/api/status":
                     self._send_json(monitor.get_snapshot())
                     return
@@ -148,6 +196,14 @@ class LocalDashboardServer:
                     self._handle_sse()
                     return
 
+                self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
+
+            def do_DELETE(self) -> None:  # noqa: N802
+                parsed = urlparse(self.path)
+                if parsed.path == "/api/wallpaper":
+                    monitor.delete_custom_wallpaper()
+                    self._send_json({"ok": True})
+                    return
                 self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
             def do_POST(self) -> None:  # noqa: N802
@@ -167,6 +223,28 @@ class LocalDashboardServer:
                         return
                     cfg = monitor.save_config(updates)
                     self._send_json({"ok": True, "config": cfg.to_dict()})
+                    return
+
+                if path == "/api/wallpaper":
+                    try:
+                        length = int(self.headers.get("Content-Length") or 0)
+                        if length <= 0 or length > int(MAX_WALLPAPER_BYTES * 1.45):
+                            self._send_json({"ok": False, "error": "Image too large (max 10 MB)"}, status=HTTPStatus.BAD_REQUEST)
+                            return
+                        raw_body = self.rfile.read(length)
+                        payload = json.loads(raw_body.decode("utf-8"))
+                        data_url = str(payload.get("data_url", ""))
+                        if "," not in data_url:
+                            self._send_json({"ok": False, "error": "Invalid image payload"}, status=HTTPStatus.BAD_REQUEST)
+                            return
+                        img_bytes = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+                        if len(img_bytes) > MAX_WALLPAPER_BYTES or _detect_image_mime(img_bytes) is None:
+                            self._send_json({"ok": False, "error": "Unsupported image format (use PNG, JPG, WebP, or GIF)"}, status=HTTPStatus.BAD_REQUEST)
+                            return
+                        monitor.save_custom_wallpaper(img_bytes)
+                        self._send_json({"ok": True})
+                    except Exception as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
                     return
 
                 if path == "/api/update/apply":

@@ -91,6 +91,9 @@ VALID_THEMES: tuple[str, ...] = (
     "cyberpunk",
     "shonen",
     "meadow",
+    "crimson-empress",
+    "violet-tempest",
+    "neon-netrunner",
 )
 
 
@@ -108,6 +111,7 @@ class AppConfig:
     taskbar_color_mode: str = "colored"  # "colored" or "monochrome"
     taskbar_x_offset: int = 0
     theme: str = "obsidian"
+    start_with_windows: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -137,4 +141,5 @@ class AppConfig:
             taskbar_color_mode=color_mode,
             taskbar_x_offset=max(-2000, min(2000, int(data.get("taskbar_x_offset", defaults.taskbar_x_offset)))),
             theme=theme,
+            start_with_windows=bool(data.get("start_with_windows", defaults.start_with_windows)),
         )

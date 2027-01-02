@@ -14,6 +14,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__
+from .autostart import (
+    get_autostart_enabled,
+    is_autostart_supported,
+    set_autostart_enabled,
+    sync_autostart_path,
+)
 from .hid_backend import HidBackend, SystemHidBackend
 from .models import (
     AppConfig,
@@ -145,6 +151,30 @@ class BatteryMonitorService:
     def _state_path(self) -> Path:
         return self.data_dir / "state.json"
 
+    @property
+    def custom_wallpaper_path(self) -> Path:
+        return self.data_dir / "custom_wallpaper"
+
+    @property
+    def has_custom_wallpaper(self) -> bool:
+        try:
+            return self.custom_wallpaper_path.is_file() and self.custom_wallpaper_path.stat().st_size > 0
+        except Exception:
+            return False
+
+    def save_custom_wallpaper(self, image_bytes: bytes) -> None:
+        self._ensure_data_dir()
+        self.custom_wallpaper_path.write_bytes(image_bytes)
+        self._broadcast(self.get_snapshot())
+
+    def delete_custom_wallpaper(self) -> None:
+        try:
+            if self.custom_wallpaper_path.exists():
+                self.custom_wallpaper_path.unlink()
+        except Exception:
+            pass
+        self._broadcast(self.get_snapshot())
+
     def _ensure_data_dir(self) -> None:
         try:
             self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -152,19 +182,30 @@ class BatteryMonitorService:
             pass
 
     def _load_config(self) -> AppConfig:
+        cfg = AppConfig()
         try:
             if self._config_path.exists():
                 raw = json.loads(self._config_path.read_text(encoding="utf-8"))
-                return AppConfig.from_dict(raw)
+                cfg = AppConfig.from_dict(raw)
         except Exception:
             pass
-        return AppConfig()
+        if is_autostart_supported():
+            actual = get_autostart_enabled()
+            cfg.start_with_windows = actual
+            if actual:
+                sync_autostart_path()
+        return cfg
 
     def save_config(self, updates: dict[str, Any]) -> AppConfig:
         with self._lock:
             merged = self.config.to_dict()
             merged.update(updates)
-            self.config = AppConfig.from_dict(merged)
+            new_cfg = AppConfig.from_dict(merged)
+            if "start_with_windows" in updates and is_autostart_supported():
+                ok, _msg = set_autostart_enabled(new_cfg.start_with_windows)
+                if not ok:
+                    new_cfg.start_with_windows = get_autostart_enabled()
+            self.config = new_cfg
             self._ensure_data_dir()
             try:
                 self._config_path.write_text(json.dumps(self.config.to_dict(), indent=2), encoding="utf-8")
@@ -502,6 +543,8 @@ class BatteryMonitorService:
                 "hid_error": self.backend.error_message,
                 "provider_errors": list(self._provider_errors),
                 "platform": platform.system(),
+                "autostart_supported": is_autostart_supported(),
+                "has_custom_wallpaper": self.has_custom_wallpaper,
                 "last_poll": self._last_poll_iso,
                 "config": self.config.to_dict(),
                 "devices": devices,
